@@ -33,7 +33,8 @@ type Message = {
 
 type Language = "en" | "ur" | "mix";
 type MemoryItem = { id: string; text: string; createdAt: string };
-type Tab = "home" | "twin" | "scenarios" | "timeline" | "memory" | "translate" | "coding" | "settings";
+type LifeTask = { id: string; title: string; dueDate: string; priority: "Low" | "Medium" | "High"; done: boolean };
+type Tab = "home" | "twin" | "scenarios" | "timeline" | "life" | "memory" | "translate" | "coding" | "settings";
 
 const STORE = "mirror-x-v1";
 
@@ -173,6 +174,13 @@ export default function App() {
   );
   const [memories, setMemories] = useState<MemoryItem[]>(stored.memories || []);
   const [memoryDraft, setMemoryDraft] = useState("");
+  const [lifeTasks, setLifeTasks] = useState<LifeTask[]>(stored.lifeTasks || []);
+  const [lifeTaskDraft, setLifeTaskDraft] = useState("");
+  const [lifeDueDate, setLifeDueDate] = useState("");
+  const [lifePriority, setLifePriority] = useState<LifeTask["priority"]>("Medium");
+  const [lifeGoal, setLifeGoal] = useState(stored.lifeGoal || "");
+  const [lifeNote, setLifeNote] = useState(stored.lifeNote || "");
+  const [lifeHabits, setLifeHabits] = useState<Record<string, boolean>>(stored.lifeHabits || {});
   const [translationText, setTranslationText] = useState("");
   const [translatedText, setTranslatedText] = useState("");
   const [sourceLanguage, setSourceLanguage] = useState("Auto-detect");
@@ -213,13 +221,17 @@ export default function App() {
       twins,
       activeTwin,
       milestones,
-      memories
+      memories,
+      lifeTasks,
+      lifeGoal,
+      lifeNote,
+      lifeHabits
     };
 
     localStorage.setItem(STORE, JSON.stringify(next));
     setStored(next);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang, name, goal, archetype, twins, activeTwin, milestones, memories]);
+  }, [lang, name, goal, archetype, twins, activeTwin, milestones, memories, lifeTasks, lifeGoal, lifeNote, lifeHabits]);
 
   useEffect(() => {
     if (!toast) return;
@@ -232,6 +244,7 @@ export default function App() {
     { id: "twin" as Tab, label: t.twin, icon: UserRound },
     { id: "scenarios" as Tab, label: t.scenarios, icon: GitBranch },
     { id: "timeline" as Tab, label: t.timeline, icon: Clock3 },
+    { id: "life" as Tab, label: "Life Manager", icon: Target },
     { id: "memory" as Tab, label: lang === "en" ? "Memory" : "Yaadein", icon: Brain },
     { id: "translate" as Tab, label: lang === "en" ? "Translate" : "Tarjuma", icon: Languages },
     { id: "coding" as Tab, label: lang === "en" ? "AI Coding" : "Code Assistant", icon: Code2 },
@@ -542,6 +555,19 @@ export default function App() {
     setMilestone("");
   }
 
+  function addLifeTask() {
+    const title = lifeTaskDraft.trim();
+    if (!title) return;
+    setLifeTasks(prev => [{ id: makeId(), title: title.slice(0, 120), dueDate: lifeDueDate, priority: lifePriority, done: false }, ...prev].slice(0, 200));
+    setLifeTaskDraft(""); setLifeDueDate(""); setLifePriority("Medium");
+  }
+
+  function exportLifeData() {
+    const payload = JSON.stringify({ app: "MIRROR X", exportedAt: new Date().toISOString(), lifeTasks, lifeGoal, lifeNote, lifeHabits }, null, 2);
+    const url = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
+    const link = document.createElement("a"); link.href = url; link.download = "mirror-x-life-backup.json"; link.click(); URL.revokeObjectURL(url);
+  }
+
   function addMemory() {
     const value = memoryDraft.trim();
     if (!value) return;
@@ -599,6 +625,7 @@ export default function App() {
     setActiveTwin("");
     setMilestones([]);
     setMemories([]);
+    setLifeTasks([]); setLifeGoal(""); setLifeNote(""); setLifeHabits({});
     setMessages([]);
     setName("");
     setGoal("");
@@ -1085,6 +1112,56 @@ export default function App() {
                     </div>
                   ))
                 )}
+              </div>
+            </section>
+          )}
+
+
+          {tab === "life" && (
+            <section className="page-enter narrow-page">
+              <div className="eyebrow"><Target size={14} /> PERSONAL CONTROL CENTER</div>
+              <h1>Your life,<br /><em>in motion.</em></h1>
+              <p className="lead">Tasks, goals, habits and notes — saved on this device. No AI call needed.</p>
+              <div className="life-stats">
+                <div className="glass life-stat"><b>{lifeTasks.filter(x => !x.done).length}</b><span>TO DO</span></div>
+                <div className="glass life-stat"><b>{lifeTasks.filter(x => x.done).length}</b><span>COMPLETED</span></div>
+                <div className="glass life-stat"><b>{Object.values(lifeHabits).filter(Boolean).length}</b><span>HABITS DONE</span></div>
+              </div>
+              <div className="glass life-card">
+                <div className="eyebrow"><Plus size={13} /> TASK PLANNER</div><h2>Quick tasks</h2>
+                <form className="life-task-form" onSubmit={e => { e.preventDefault(); addLifeTask(); }}>
+                  <input aria-label="New task" maxLength={120} value={lifeTaskDraft} onChange={e => setLifeTaskDraft(e.target.value)} placeholder="What do you need to do?" />
+                  <div className="life-form-row">
+                    <input aria-label="Due date" type="date" value={lifeDueDate} onChange={e => setLifeDueDate(e.target.value)} />
+                    <select aria-label="Priority" value={lifePriority} onChange={e => setLifePriority(e.target.value as LifeTask["priority"])}><option>Low</option><option>Medium</option><option>High</option></select>
+                    <button className="primary-btn compact" type="submit" disabled={!lifeTaskDraft.trim()}><Plus size={15} /> Add</button>
+                  </div>
+                </form>
+                <div className="life-task-list">
+                  {lifeTasks.length === 0 ? <p className="life-empty">No tasks yet. Add your first small step above.</p> : lifeTasks.map(task => (
+                    <article className={`life-task ${task.done ? "is-done" : ""}`} key={task.id}>
+                      <button className="life-check" onClick={() => setLifeTasks(prev => prev.map(x => x.id === task.id ? { ...x, done: !x.done } : x))} aria-label={task.done ? "Mark active" : "Complete task"}><Check size={15} /></button>
+                      <div className="life-task-copy"><b>{task.title}</b><small>{task.dueDate ? new Date(task.dueDate + "T00:00:00").toLocaleDateString() : "No due date"} · <span className={`priority-${task.priority.toLowerCase()}`}>{task.priority}</span></small></div>
+                      <button className="delete-btn" onClick={() => setLifeTasks(prev => prev.filter(x => x.id !== task.id))} aria-label="Delete task"><Trash2 size={14} /></button>
+                    </article>
+                  ))}
+                </div>
+              </div>
+              <div className="glass life-card">
+                <div className="eyebrow"><Check size={13} /> DAILY HABITS</div><h2>Small wins, every day.</h2>
+                <div className="life-habits">
+                  {["Drink enough water","Read or learn for 15 minutes","Move your body","Plan tomorrow"].map(habit => <label className="life-habit" key={habit}><input type="checkbox" checked={!!lifeHabits[habit]} onChange={e => setLifeHabits(prev => ({...prev,[habit]:e.target.checked}))} /><span>{habit}</span></label>)}
+                </div>
+                <p className="footnote">Habit ticks stay saved on this device. Reset them when you start a new day.</p>
+                <button className="secondary-btn" onClick={() => setLifeHabits({})}>Reset daily habits</button>
+              </div>
+              <div className="glass life-card">
+                <div className="eyebrow"><Target size={13} /> YOUR MAIN GOAL</div><h2>Keep your focus clear.</h2>
+                <textarea className="life-textarea" maxLength={500} rows={2} value={lifeGoal} onChange={e => setLifeGoal(e.target.value)} placeholder="One important goal you want to achieve..." />
+                <label className="life-label">QUICK NOTES</label>
+                <textarea className="life-textarea" maxLength={3000} rows={5} value={lifeNote} onChange={e => setLifeNote(e.target.value)} placeholder="Write ideas, reminders or anything you want to keep..." />
+                <button className="secondary-btn" onClick={exportLifeData}><FileText size={15} /> Export life data</button>
+                <p className="footnote">Tasks, goal, notes and habits auto-save locally. This is not a cloud backup or guaranteed alarm service.</p>
               </div>
             </section>
           )}
