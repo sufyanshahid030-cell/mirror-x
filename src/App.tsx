@@ -452,6 +452,18 @@ export default function App() {
     setToast("Chat export downloaded. Keep the file private.");
   }
 
+  function deleteChatMessage(message: Message) {
+    if (aiBusy) return;
+    const confirmed = window.confirm("Delete this message from the conversation?");
+    if (!confirmed) return;
+    message.attachments?.forEach(file => {
+      URL.revokeObjectURL(file.previewUrl);
+      attachmentPreviewUrlsRef.current.delete(file.previewUrl);
+    });
+    setMessages(prev => prev.filter(item => item !== message));
+    setToast("Message deleted.");
+  }
+
   function clearChatHistory() {
     if (!messages.length) return;
     const confirmed = window.confirm("Clear all saved MIRROR X conversation messages from this device?");
@@ -1546,24 +1558,36 @@ export default function App() {
                           <p>
                             {m.text || (aiBusy ? "Thinking…" : "")}
                           </p>
-                          {m.text.trim() && (
+                          <div className="message-actions">
+                            {m.text.trim() && (
+                              <button
+                                type="button"
+                                className="secondary-btn compact"
+                                onClick={async () => {
+                                  try {
+                                    await navigator.clipboard.writeText(m.text);
+                                    setToast("Message copied.");
+                                  } catch {
+                                    setToast("Copy is not available in this browser.");
+                                  }
+                                }}
+                                aria-label="Copy this message"
+                                title="Copy message"
+                              >
+                                <Copy size={13} /> Copy
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="secondary-btn compact"
-                              onClick={async () => {
-                                try {
-                                  await navigator.clipboard.writeText(m.text);
-                                  setToast("Message copied.");
-                                } catch {
-                                  setToast("Copy is not available in this browser.");
-                                }
-                              }}
-                              aria-label="Copy this message"
-                              title="Copy message"
+                              onClick={() => deleteChatMessage(m)}
+                              disabled={aiBusy}
+                              aria-label="Delete this message"
+                              title="Delete message"
                             >
-                              <Copy size={13} /> Copy
+                              <Trash2 size={13} /> Delete
                             </button>
-                          )}
+                          </div>
                           {m.attachments?.length ? (
                             <div className="message-attachments">
                               {m.attachments.map(file => (
