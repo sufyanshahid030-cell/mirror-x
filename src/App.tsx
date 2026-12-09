@@ -193,7 +193,9 @@ export default function App() {
   const [codingInput, setCodingInput] = useState("");
   const [codingResult, setCodingResult] = useState("");
   const [codingBusy, setCodingBusy] = useState(false);
-  const [whatsAppNumber, setWhatsAppNumber] = useState("");\n  const [whatsAppMessage, setWhatsAppMessage] = useState("");\n  const [voiceInput, setVoiceInput] = useState("");
+  const [whatsAppNumber, setWhatsAppNumber] = useState("");
+  const [whatsAppMessage, setWhatsAppMessage] = useState("");
+  const [voiceInput, setVoiceInput] = useState("");
   const [voiceReply, setVoiceReply] = useState("");
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceListening, setVoiceListening] = useState(false);
