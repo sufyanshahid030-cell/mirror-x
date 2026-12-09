@@ -1641,3 +1641,40 @@ button:disabled {
 .voice-reply p{font-size:13px;line-height:1.7;color:#e2d9ee;white-space:pre-wrap;overflow-wrap:anywhere}
 .voice-reply .secondary-btn{width:auto;margin:5px 0 0}
 @media(max-width:480px){.voice-card{padding:16px}.voice-orb{width:88px;height:88px}}
+
+
+/* Mobile menu readability fix: fully opaque drawer surface */
+@media (max-width: 760px) {
+  .sidebar.sidebar-open {
+    display: flex;
+    position: fixed;
+    z-index: 1000;
+    top: 82px;
+    left: 12px;
+    width: min(300px, calc(100vw - 24px));
+    max-height: calc(100dvh - 100px);
+    height: auto;
+    min-height: 0;
+    overflow-y: auto;
+    isolation: isolate;
+    opacity: 1;
+    background: #171322 !important;
+    background-image: linear-gradient(155deg, #211a30 0%, #171322 58%, #12101b 100%) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border: 1px solid rgba(197, 165, 255, .28);
+    box-shadow: 0 18px 55px rgba(0, 0, 0, .82), 0 0 0 1px rgba(0,0,0,.35);
+  }
+  .sidebar.sidebar-open .side-label,
+  .sidebar.sidebar-open .nav-item,
+  .sidebar.sidebar-open .sidebar-bottom {
+    opacity: 1;
+  }
+  .sidebar.sidebar-open .nav-item {
+    background-color: transparent;
+  }
+  .sidebar.sidebar-open .nav-item.active {
+    background: #493465 !important;
+    border-color: rgba(210, 183, 255, .35);
+  }
+}
