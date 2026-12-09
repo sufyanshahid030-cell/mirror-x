@@ -836,22 +836,61 @@ export default function App() {
 
   function deleteProfile() {
     const confirmed = window.confirm(
-      "Delete all MIRROR X data stored on this device?"
+      "Delete all MIRROR X data and the Gemini API key stored in this browser session? This cannot be undone."
     );
 
     if (!confirmed) return;
 
-    localStorage.removeItem(STORE);
+    // Release temporary attachment previews before clearing the chat.
+    pendingFiles.forEach(file => URL.revokeObjectURL(file.previewUrl));
+    messages.forEach(message => {
+      message.attachments?.forEach(file => URL.revokeObjectURL(file.previewUrl));
+    });
+
+    try {
+      localStorage.removeItem(STORE);
+    } catch {
+      // Continue clearing in-memory data even if browser storage is blocked.
+    }
+    try {
+      sessionStorage.removeItem("mirror-x-gemini-key");
+    } catch {
+      // The in-memory key is still cleared below.
+    }
+
+    recognitionRef.current?.abort?.();
+    recognitionRef.current = null;
+    window.speechSynthesis?.cancel();
+
+    setApiKey("");
+    setKeyDraft("");
     setTwins([]);
     setActiveTwin("");
     setMilestones([]);
     setMemories([]);
-    setLifeTasks([]); setLifeGoal(""); setLifeNote(""); setLifeHabits({});
+    setLifeTasks([]);
+    setLifeGoal("");
+    setLifeNote("");
+    setLifeHabits({});
     setMessages([]);
+    setPendingFiles([]);
     setName("");
     setGoal("");
+    setArchetype("The Builder");
+    setLang("en");
+    setScenario("");
     setScenarioResult("");
-    setToast("Local data cleared");
+    setTranslationText("");
+    setTranslatedText("");
+    setCodingRequest("");
+    setCodingInput("");
+    setCodingResult("");
+    setVoiceInput("");
+    setVoiceReply("");
+    setWhatsAppNumber("");
+    setWhatsAppMessage("");
+    setTab("home");
+    setToast("Local data and session API key cleared.");
   }
 
   return (
