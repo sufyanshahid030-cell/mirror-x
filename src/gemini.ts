@@ -41,6 +41,7 @@ type GeminiArgs = {
   memoryContext?: string;
   maxOutputTokens?: number;
   onChunk?: (chunk: string) => void;
+  signal?: AbortSignal;
 };
 
 type GeminiResponse = {
@@ -76,11 +77,15 @@ async function requestModel(
     parts: Array<{ text?: string; inline_data?: { mime_type: string; data: string } }>;
   }>,
   onChunk?: (chunk: string) => void,
-  maxOutputTokens = 512
+  maxOutputTokens = 512,
+  externalSignal?: AbortSignal
 ): Promise<ModelResult> {
   const isLite = model === "gemini-3.5-flash-lite";
 
   const controller = new AbortController();
+  const abortFromCaller = () => controller.abort();
+  if (externalSignal?.aborted) controller.abort();
+  else externalSignal?.addEventListener("abort", abortFromCaller, { once: true });
   const timeoutId = window.setTimeout(() => controller.abort(), 45000);
   let response: Response;
 
@@ -111,17 +116,16 @@ async function requestModel(
   } catch (error) {
     window.clearTimeout(timeoutId);
     if (controller.signal.aborted) {
-      return {
-        answer: "",
-        status: 408,
-        message: "Gemini took too long to respond. Please try again."
-      };
+      return externalSignal?.aborted
+        ? { answer: "", status: 499, message: "Voice request cancelled." }
+        : { answer: "", status: 408, message: "Gemini took too long to respond. Please try again." };
     }
     throw error;
   }
 
   if (!response.ok) {
     window.clearTimeout(timeoutId);
+    externalSignal?.removeEventListener("abort", abortFromCaller);
     const data = await response.json().catch(
       () => ({})
     ) as GeminiResponse;
@@ -135,6 +139,7 @@ async function requestModel(
 
   if (!response.body) {
     window.clearTimeout(timeoutId);
+    externalSignal?.removeEventListener("abort", abortFromCaller);
     const data = await response.json().catch(
       () => ({})
     ) as GeminiResponse;
@@ -219,16 +224,15 @@ async function requestModel(
     }
   } catch (error) {
     if (controller.signal.aborted) {
-      return {
-        answer: "",
-        status: 408,
-        message: "Gemini took too long to respond. Please try again."
-      };
+      return externalSignal?.aborted
+        ? { answer: "", status: 499, message: "Voice request cancelled." }
+        : { answer: "", status: 408, message: "Gemini took too long to respond. Please try again." };
     }
     throw error;
   } finally {
     reader.releaseLock();
     window.clearTimeout(timeoutId);
+    externalSignal?.removeEventListener("abort", abortFromCaller);
   }
 
   return {
@@ -249,7 +253,8 @@ export async function askGemini({
   attachments = [],
   memoryContext = "",
   maxOutputTokens = 512,
-  onChunk
+  onChunk,
+  signal
 }: GeminiArgs): Promise<string> {
   if (!apiKey.trim()) {
     throw new Error("Add your Gemini API key in Settings first.");
@@ -317,6 +322,7 @@ export async function askGemini({
   ];
 
   for (const currentModel of modelsToTry) {
+    if (signal?.aborted) throw new DOMException("Request cancelled.", "AbortError");
     let result: ModelResult;
 
     try {
@@ -326,7 +332,8 @@ export async function askGemini({
         system,
         contents,
         onChunk,
-        maxOutputTokens
+        maxOutputTokens,
+        signal
       );
     } catch (error) {
       throw new Error(
@@ -340,6 +347,10 @@ export async function askGemini({
       if (result.answer) return result.answer;
 
       throw new Error("Gemini returned an empty response.");
+    }
+
+    if (result.status === 499 || signal?.aborted) {
+      throw new DOMException("Request cancelled.", "AbortError");
     }
 
     if (result.status === 429) {
