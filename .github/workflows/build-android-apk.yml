@@ -86,18 +86,16 @@ jobs:
       - name: Sync web app into Android
         run: npx cap sync android
 
-      - name: Print Android signing fingerprints
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew signingReport
-
       - name: Build installable debug APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
+
+      - name: Print Android signing fingerprints
+        working-directory: android
+        run: ./gradlew signingReport
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
