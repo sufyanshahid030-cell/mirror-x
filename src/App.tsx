@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, ArrowRight, Atom, Brain, Check, ChevronRight,
   CircleHelp, Clock3, Copy, GitBranch, Globe2, Home,
@@ -34,7 +34,7 @@ type Message = {
 type Language = "en" | "ur" | "mix";
 type MemoryItem = { id: string; text: string; createdAt: string };
 type LifeTask = { id: string; title: string; dueDate: string; priority: "Low" | "Medium" | "High"; done: boolean };
-type Tab = "home" | "twin" | "scenarios" | "timeline" | "life" | "memory" | "translate" | "coding" | "settings";
+type Tab = "home" | "twin" | "scenarios" | "timeline" | "life" | "memory" | "translate" | "coding" | "voice" | "settings";
 
 const STORE = "mirror-x-v1";
 
@@ -192,6 +192,12 @@ export default function App() {
   const [codingInput, setCodingInput] = useState("");
   const [codingResult, setCodingResult] = useState("");
   const [codingBusy, setCodingBusy] = useState(false);
+  const [voiceInput, setVoiceInput] = useState("");
+  const [voiceReply, setVoiceReply] = useState("");
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceSpeaking, setVoiceSpeaking] = useState(false);
+  const recognitionRef = useRef<any>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [pendingFiles, setPendingFiles] = useState<ChatAttachment[]>([]);
@@ -248,6 +254,7 @@ export default function App() {
     { id: "memory" as Tab, label: lang === "en" ? "Memory" : "Yaadein", icon: Brain },
     { id: "translate" as Tab, label: lang === "en" ? "Translate" : "Tarjuma", icon: Languages },
     { id: "coding" as Tab, label: lang === "en" ? "AI Coding" : "Code Assistant", icon: Code2 },
+    { id: "voice" as Tab, label: lang === "en" ? "Voice Chat" : "Voice Chat", icon: Mic },
     { id: "settings" as Tab, label: t.settings, icon: Settings2 }
   ], [t]);
 
@@ -547,6 +554,86 @@ export default function App() {
     } finally {
       setCodingBusy(false);
     }
+  }
+
+  async function answerVoice(text: string) {
+    const prompt = text.trim();
+    if (!prompt || voiceBusy) return;
+    if (!apiKey) {
+      setAiError("Add your Gemini API key in Settings first.");
+      setTab("settings");
+      return;
+    }
+    setVoiceInput(prompt);
+    setVoiceReply("");
+    setVoiceBusy(true);
+    setAiError("");
+    try {
+      const reply = await askGemini({
+        apiKey,
+        lang,
+        twin: current,
+        memoryContext,
+        prompt: "Reply naturally as a concise spoken conversation. Avoid markdown, lists and symbols that sound awkward when read aloud. User said: " + prompt,
+        maxOutputTokens: 350
+      });
+      setVoiceReply(reply);
+      speakVoiceReply(reply);
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : "Voice conversation failed.");
+    } finally {
+      setVoiceBusy(false);
+    }
+  }
+
+  function startVoiceListening() {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setAiError("Speech recognition is not supported in this browser. Try Chrome on Android, or type your message below.");
+      return;
+    }
+    if (recognitionRef.current) recognitionRef.current.abort();
+    const recognition = new SpeechRecognition();
+    recognition.lang = lang === "en" ? "en-US" : "ur-PK";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = () => { setVoiceListening(true); setAiError(""); };
+    recognition.onresult = (event: any) => {
+      const spoken = event.results?.[0]?.[0]?.transcript || "";
+      setVoiceInput(spoken);
+      void answerVoice(spoken);
+    };
+    recognition.onerror = (event: any) => {
+      if (event.error !== "no-speech" && event.error !== "aborted") setAiError("Mic issue: " + event.error + ". Check microphone permission.");
+    };
+    recognition.onend = () => setVoiceListening(false);
+    recognitionRef.current = recognition;
+    try { recognition.start(); } catch { setVoiceListening(false); setAiError("Microphone could not start. Try again."); }
+  }
+
+  function stopVoiceListening() {
+    recognitionRef.current?.stop?.();
+    setVoiceListening(false);
+  }
+
+  function speakVoiceReply(text: string) {
+    if (!("speechSynthesis" in window)) {
+      setAiError("Text-to-speech is unavailable on this device. Your reply is still shown above.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = lang === "en" ? "en-US" : "ur-PK";
+    utterance.rate = 1.04;
+    utterance.onstart = () => setVoiceSpeaking(true);
+    utterance.onend = () => setVoiceSpeaking(false);
+    utterance.onerror = () => setVoiceSpeaking(false);
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function stopVoiceSpeaking() {
+    window.speechSynthesis?.cancel?.();
+    setVoiceSpeaking(false);
   }
 
   function addMilestone() {
@@ -1230,6 +1317,34 @@ export default function App() {
               )}
               {aiError && <p className="ai-error">{aiError}</p>}
               <p className="footnote">Gemini free-tier limits apply. If the free quota is reached, translation pauses until the quota resets. No paid fallback.</p>
+            </section>
+          )}
+
+          {tab === "voice" && (
+            <section className="page-enter narrow-page">
+              <div className="eyebrow"><Mic size={14} /> LIVE VOICE SPACE</div>
+              <h1>Talk to<br /><em>MIRROR X.</em></h1>
+              <p className="lead">Speak naturally. Gemini creates the reply; your browser reads it aloud.</p>
+              <div className="glass voice-card">
+                <div className={`voice-orb ${voiceListening ? "is-listening" : voiceBusy ? "is-thinking" : voiceSpeaking ? "is-speaking" : ""}`}>
+                  <Mic size={34} />
+                </div>
+                <div className="voice-status">{voiceListening ? "LISTENING…" : voiceBusy ? "GEMINI IS THINKING…" : voiceSpeaking ? "SPEAKING…" : "READY WHEN YOU ARE"}</div>
+                <div className="voice-controls">
+                  {!voiceListening ? (
+                    <button className="primary-btn" onClick={startVoiceListening} disabled={voiceBusy}><Mic size={17} /> Start talking</button>
+                  ) : (
+                    <button className="primary-btn" onClick={stopVoiceListening}><X size={17} /> Stop listening</button>
+                  )}
+                  {voiceSpeaking && <button className="secondary-btn" onClick={stopVoiceSpeaking}>Stop voice</button>}
+                </div>
+                <label htmlFor="voice-text">OR TYPE A MESSAGE</label>
+                <textarea id="voice-text" rows={3} maxLength={1200} value={voiceInput} onChange={e => setVoiceInput(e.target.value)} placeholder="Type what you want to say…" />
+                <button className="primary-btn voice-send" onClick={() => answerVoice(voiceInput)} disabled={!voiceInput.trim() || voiceBusy}><ArrowRight size={16} /> {voiceBusy ? "Thinking…" : "Send to Gemini"}</button>
+                {voiceReply && <div className="voice-reply"><span>GEMINI REPLY</span><p>{voiceReply}</p><button className="secondary-btn" onClick={() => speakVoiceReply(voiceReply)}><Mic size={15} /> Play reply again</button></div>}
+              </div>
+              {aiError && <p className="ai-error">{aiError}</p>}
+              <p className="footnote">Free-tier Gemini text replies. Microphone recognition and spoken playback use your browser/device services, not Gemini Live voice. Voice availability and accent depend on your Android browser and installed speech services. No paid fallback.</p>
             </section>
           )}
 
