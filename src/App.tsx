@@ -165,6 +165,7 @@ export default function App() {
   const [lang, setLang] = useState<Language>(
     stored.lang || "en"
   );
+  const [assistantGender, setAssistantGender] = useState<"female" | "male">(stored.assistantGender === "male" ? "male" : "female");
   const [name, setName] = useState(stored.name || "");
   const [goal, setGoal] = useState(stored.goal || "");
   const [archetype, setArchetype] = useState(
@@ -229,6 +230,7 @@ export default function App() {
     const next = {
       ...stored,
       lang,
+      assistantGender,
       name,
       goal,
       archetype,
@@ -249,7 +251,7 @@ export default function App() {
       setToast("Local storage is full or blocked. Export a backup and free some browser storage.");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang, name, goal, archetype, twins, activeTwin, milestones, memories, lifeTasks, lifeGoal, lifeNote, lifeHabits]);
+  }, [lang, assistantGender, name, goal, archetype, twins, activeTwin, milestones, memories, lifeTasks, lifeGoal, lifeNote, lifeHabits]);
 
   useEffect(() => {
     if (!toast) return;
@@ -419,6 +421,7 @@ export default function App() {
 
       await askGemini({
         apiKey,
+        assistantGender,
         prompt,
         lang,
         twin: current,
@@ -459,6 +462,7 @@ export default function App() {
     try {
       const reply = await askGemini({
         apiKey,
+        assistantGender,
         lang,
         twin: current,
         memoryContext,
@@ -551,6 +555,7 @@ export default function App() {
     try {
       const result = await askGemini({
         apiKey,
+        assistantGender,
         lang: "en",
         prompt: `Translate the text below from ${sourceLanguage} into ${targetLanguage}. Preserve the original meaning, names, formatting, and tone. If the source is already in the target language, return it naturally. Output only the translation, without explanations or quotation marks.\\n\\nTEXT:\\n${value.slice(0, 5000)}`
       });
@@ -591,6 +596,7 @@ export default function App() {
     try {
       const result = await askGemini({
         apiKey,
+        assistantGender,
         lang: "en",
         prompt,
         memoryContext,
@@ -619,6 +625,7 @@ export default function App() {
     try {
       const reply = await askGemini({
         apiKey,
+        assistantGender,
         lang,
         twin: current,
         memoryContext,
@@ -672,6 +679,15 @@ export default function App() {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = lang === "en" ? "en-US" : "ur-PK";
+    const availableVoices = window.speechSynthesis.getVoices();
+    const languagePrefix = lang === "en" ? "en" : "ur";
+    const languageVoices = availableVoices.filter(voice => voice.lang.toLowerCase().startsWith(languagePrefix));
+    const genderTerms = assistantGender === "female"
+      ? /female|woman|girl|aria|jenny|samantha|susan|zira|victoria|karen|moira|tessa/i
+      : /male|man|david|mark|daniel|alex|fred|george|james|thomas|guy/i;
+    const preferredVoice = languageVoices.find(voice => genderTerms.test(voice.name));
+    const fallbackVoice = languageVoices[0] || availableVoices[0];
+    if (preferredVoice || fallbackVoice) utterance.voice = preferredVoice || fallbackVoice;
     utterance.rate = 1.04;
     utterance.onstart = () => setVoiceSpeaking(true);
     utterance.onend = () => setVoiceSpeaking(false);
@@ -878,6 +894,7 @@ export default function App() {
     setGoal("");
     setArchetype("The Builder");
     setLang("en");
+    setAssistantGender("female");
     setScenario("");
     setScenarioResult("");
     setTranslationText("");
@@ -1645,6 +1662,14 @@ export default function App() {
                 </div>
 
                 <div className="setting-row">
+                  <div className="setting-icon"><Mic /></div>
+                  <div><b>Assistant voice</b><small>Choose a female or male assistant style and voice preference</small></div>
+                  <select value={assistantGender} onChange={e => setAssistantGender(e.target.value as "female" | "male")} aria-label="Assistant voice gender">
+                    <option value="female">Female</option><option value="male">Male</option>
+                  </select>
+                </div>
+
+                <div className="setting-row">
                   <div className="setting-icon"><LockKeyhole /></div>
                   <div>
                     <b>{t.privacy}</b>
@@ -1787,6 +1812,12 @@ export default function App() {
               onChange={e => setName(e.target.value)}
               placeholder="Your name"
             />
+
+            <label>Choose your assistant voice</label>
+            <select className="profile-gender-select" value={assistantGender} onChange={e => setAssistantGender(e.target.value as "female" | "male")}>
+              <option value="female">Female assistant</option>
+              <option value="male">Male assistant</option>
+            </select>
 
             <label>{t.goal}</label>
             <textarea
