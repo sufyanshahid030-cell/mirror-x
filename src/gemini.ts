@@ -27,6 +27,7 @@ export const FREE_GEMINI_MODELS: FreeGeminiModel[] = [
 
 type GeminiArgs = {
   apiKey: string;
+  assistantGender?: "female" | "male";
   prompt: string;
   lang: "en" | "ur" | "mix";
   model?: string;
@@ -210,6 +211,7 @@ async function requestModel(
 
 export async function askGemini({
   apiKey,
+  assistantGender = "female",
   prompt,
   lang,
   model,
@@ -233,7 +235,9 @@ export async function askGemini({
   }
 
   const system = [
-    "You are MIRROR X, a fast and helpful personal AI companion.",
+    assistantGender === "female"
+      ? "You are MIRROR X, a warm, confident female AI companion. Speak with a natural feminine conversational style. Never claim to be a human."
+      : "You are MIRROR X, a warm, confident male AI companion. Speak with a natural masculine conversational style. Never claim to be a human.",
     "Answer directly. Avoid unnecessary reasoning and long introductions.",
     "Keep normal replies short, clear and useful.",
     "Never invent personal facts or claim to predict the future.",
