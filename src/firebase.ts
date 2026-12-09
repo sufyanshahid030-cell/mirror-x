@@ -1,5 +1,10 @@
+import { Capacitor } from "@capacitor/core";
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import {
+  getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth
+} from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: "AIzaSyC8o3QYbZqnwu3Im8zWXKEcvcm8QRipJJU",
@@ -11,4 +16,9 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+
+// Capacitor WebViews use IndexedDB persistence. This avoids relying on
+// sessionStorage, which can be partitioned or cleared during OAuth redirects.
+export const auth = Capacitor.isNativePlatform()
+  ? initializeAuth(app, { persistence: indexedDBLocalPersistence })
+  : getAuth(app);
