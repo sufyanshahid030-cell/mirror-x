@@ -217,6 +217,15 @@ async function requestModel(
     if (buffer.trim()) {
       processEvent(buffer);
     }
+  } catch (error) {
+    if (controller.signal.aborted) {
+      return {
+        answer: "",
+        status: 408,
+        message: "Gemini took too long to respond. Please try again."
+      };
+    }
+    throw error;
   } finally {
     reader.releaseLock();
     window.clearTimeout(timeoutId);
