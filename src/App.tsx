@@ -5,6 +5,7 @@ import {
   Menu, MessageCircle, Plus, Rocket, Settings2, Share2, Sparkles, Target,
   Trash2, UserRound, WandSparkles, X
 } from "lucide-react";
+import { askGemini } from "./gemini";
 
 type Twin = { id: string; name: string; archetype: string; note: string; createdAt: string };
 type Message = { role: "user" | "twin"; text: string };
@@ -98,6 +99,12 @@ export default function App() {
   const [chatInput, setChatInput] = useState("");
   const [toast, setToast] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [apiKey, setApiKey] = useState(() => sessionStorage.getItem("mirror-x-gemini-key") || "");
+  const [keyDraft, setKeyDraft] = useState(() => sessionStorage.getItem("mirror-x-gemini-key") || "");
+  const [showKey, setShowKey] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState("");
+
   const t = copy[lang];
   const current = twins.find(x => x.id === activeTwin) || twins[0];
 
@@ -132,23 +139,93 @@ export default function App() {
     setTab("twin");
   }
 
-  function sendMessage() {
-    const value = chatInput.trim();
-    if (!value) return;
-    const reply = lang === "en"
-      ? `Let's examine “${value}” together. Based on the goal you shared — “${current?.note || goal}” — one useful first step could be to break this into a small action you can test this week. What would success look like?`
-      : `Chalo “${value}” ko saath samajhte hain. Tumhare goal “${current?.note || goal}” ko dekhte hue, pehla useful step ye ho sakta hai ke isay ek chhote action mein badlo jo is haftay test kar sako. Tumhare liye success kaisi hogi?`;
-    setMessages(prev => [...prev, { role: "user", text: value }, { role: "twin", text: reply }]);
-    setChatInput("");
+  async function sendMessage() {
+  const value = chatInput.trim();
+  if (!value || aiBusy) return;
+
+  if (!apiKey) {
+    setAiError("Add your Gemini API key in Settings first.");
+    setTab("settings");
+    return;
   }
 
-  function exploreScenario() {
-    if (!scenario.trim()) return;
-    const subject = scenario.trim();
-    setScenarioResult(lang === "en"
-      ? `Imagine this as an experiment, not a fixed future. If you ${subject.toLowerCase()}, possible upsides may include new skills, useful connections, and momentum toward “${current?.note || goal || "your goal"}”. Possible challenges include time, uncertainty, and the need to learn as you go. A low-risk first test: spend 30 minutes researching it, then choose one action you can complete this week.`
-      : `Isay ek experiment samjho, final future nahi. Agar tum ${subject.toLowerCase()}, to mumkin faide naye skills, useful connections aur “${current?.note || goal || "apne goal"}” ki taraf progress ho sakte hain. Challenges mein waqt, uncertainty aur seekhne ki zaroorat shamil ho sakti hai. Low-risk test: 30 minutes research karo, phir is haftay ka ek chhota action choose karo.`);
+  setAiError("");
+  setMessages(prev => [...prev, { role: "user", text: value }]);
+  setChatInput("");
+  setAiBusy(true);
+
+  try {
+    const reply = await askGemini({
+      apiKey,
+      prompt: value,
+      lang,
+      twin: current,
+      history: messages.slice(-10).map(m => ({
+        role: m.role === "user" ? "user" : "model",
+        text: m.text
+      }))
+    });
+
+    setMessages(prev => [...prev, { role: "twin", text: reply }]);
+  } catch (error) {
+    setAiError(error instanceof Error ? error.message : "Gemini request failed.");
+  } finally {
+    setAiBusy(false);
   }
+}
+
+async function exploreScenario() {
+  if (!scenario.trim() || aiBusy) return;
+
+  if (!apiKey) {
+    setAiError("Add your Gemini API key in Settings first.");
+    setTab("settings");
+    return;
+  }
+
+  setAiError("");
+  setAiBusy(true);
+  setScenarioResult("");
+
+  try {
+    const reply = await askGemini({
+      apiKey,
+      lang,
+      twin: current,
+      prompt:
+        "Explore this what-if scenario. Explain possible benefits, risks, uncertainties, and one small low-risk experiment. Never present it as a prediction. Scenario: " + scenario
+    });
+
+    setScenarioResult(reply);
+  } catch (error) {
+    setAiError(error instanceof Error ? error.message : "Gemini request failed.");
+  } finally {
+    setAiBusy(false);
+  }
+}
+
+function saveApiKey() {
+  const value = keyDraft.trim();
+
+  if (!value) {
+    setAiError("Paste your Gemini API key first.");
+    return;
+  }
+
+  sessionStorage.setItem("mirror-x-gemini-key", value);
+  setApiKey(value);
+  setAiError("");
+  setToast("Gemini key saved in this browser tab.");
+}
+
+function clearApiKey() {
+  sessionStorage.removeItem("mirror-x-gemini-key");
+  setApiKey("");
+  setKeyDraft("");
+  setShowKey(false);
+  setAiError("");
+  setToast("Gemini key removed.");
+}
 
   function addMilestone() {
     if (!milestone.trim()) return;
@@ -253,9 +330,11 @@ export default function App() {
                   </div>
                   <form className="chat-compose" onSubmit={e => { e.preventDefault(); sendMessage(); }}>
                     <input value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder={t.placeholder}/>
-                    <button className="send-btn" type="submit" aria-label={t.send}><ArrowRight size={18}/></button>
+                    <button className="send-btn" type="submit" disabled={aiBusy} aria-label={t.send}><ArrowRight size={18}/></button>
                   </form>
-                  <small className="demo-note">Prototype reflection · no live AI connection</small>
+                  <small className="demo-note">{apiKey ? "Gemini 3.8 Flash · Free-tier limits apply" : "Add your Gemini API key in Settings to enable AI."}</small>
+        {aiBusy && <small className="demo-note">MIRROR X is thinking…</small>}
+        {aiError && <p className="ai-error">{aiError}</p>}
                 </div>
               </div>}
           </section>}
@@ -267,7 +346,7 @@ export default function App() {
             <div className="glass scenario-box">
               <label>{lang === "en" ? "YOUR POSSIBILITY" : "TUMHARI POSSIBILITY"}</label>
               <textarea value={scenario} onChange={e => setScenario(e.target.value)} placeholder={t.scenarioHint} rows={4}/>
-              <button className="primary-btn" onClick={exploreScenario} disabled={!scenario.trim()}><Sparkles size={17}/>{t.simulate}</button>
+              <button className="primary-btn" onClick={exploreScenario} disabled={!scenario.trim() || aiBusy}><Sparkles size={17}/>{t.simulate}</button>
             </div>
             {scenarioResult && <div className="glass result-card page-enter"><div className="result-title"><Brain size={18}/><b>{lang === "en" ? "MIRROR REFLECTION" : "MIRROR KA REFLECTION"}</b></div><p>{scenarioResult}</p><div className="disclaimer"><CircleHelp size={15}/>{t.reflection}</div></div>}
           </section>}
@@ -292,7 +371,37 @@ export default function App() {
               <div className="setting-row"><div className="setting-icon"><Languages/></div><div><b>{t.language}</b><small>English / Roman Urdu</small></div><select value={lang} onChange={e => setLang(e.target.value as "en" | "ur")}><option value="en">{t.english}</option><option value="ur">{t.roman}</option></select></div>
               <div className="setting-row"><div className="setting-icon"><LockKeyhole/></div><div><b>{t.privacy}</b><small>{t.local}</small></div><span className="safe-tag"><Check size={13}/> LOCAL</span></div>
               <div className="setting-row"><div className="setting-icon"><Activity/></div><div><b>Offline-first</b><small>{t.offline}</small></div><span className="safe-tag">ON</span></div>
-              <div className="setting-row danger-row"><div className="setting-icon"><Trash2/></div><div><b>{t.delete}</b><small>{lang === "en" ? "This cannot be undone." : "Ye action wapas nahi hoga."}</small></div><button className="danger-btn" onClick={deleteProfile}>Delete</button></div>
+
+      <div className="glass scenario-box ai-key-card">
+        <label>GEMINI API KEY</label>
+        <p className="ai-help">
+          Use your own Google AI Studio key. It is stored only in this browser tab, not in GitHub or MIRROR X servers.
+        </p>
+        <input
+          className="api-key-input"
+          type={showKey ? "text" : "password"}
+          autoComplete="off"
+          spellCheck={false}
+          value={keyDraft}
+          onChange={e => setKeyDraft(e.target.value)}
+          placeholder="Paste your Gemini API key"
+        />
+        <div className="api-key-actions">
+          <button className="primary-btn compact" onClick={saveApiKey}>Save key</button>
+          <button className="secondary-btn" onClick={() => setShowKey(v => !v)}>
+            {showKey ? "Hide key" : "Show key"}
+          </button>
+          <button className="danger-btn" onClick={clearApiKey}>Remove</button>
+        </div>
+        <p className="ai-help">
+          Browser keys can be inspected by someone with access to this browser. Use a dedicated key restricted to the Gemini API. Never share it.
+        </p>
+        <div className="disclaimer">
+          {apiKey ? "Gemini key active in this tab" : "No AI key connected"}
+        </div>
+        {aiError && <p className="ai-error">{aiError}</p>}
+      </div>
+                  <div className="setting-row danger-row"><div className="setting-icon"><Trash2/></div><div><b>{t.delete}</b><small>{lang === "en" ? "This cannot be undone." : "Ye action wapas nahi hoga."}</small></div><button className="danger-btn" onClick={deleteProfile}>Delete</button></div>
             </div>
             <p className="footnote">MIRROR X prototype · v0.1 · No account required</p>
           </section>}
