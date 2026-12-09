@@ -335,6 +335,10 @@ export default function App() {
     let totalBytes = pendingFiles.reduce((sum, item) => sum + item.size, 0);
 
     for (const file of incoming) {
+      if (pendingFiles.length + accepted.length >= 5) {
+        setAiError("You can attach up to 5 files per message.");
+        break;
+      }
       if (!allowedAttachmentTypes.includes(file.type)) {
         setAiError(`Unsupported file type: ${file.name}. Use images, PDF, TXT, audio or video.`);
         continue;
