@@ -8,36 +8,115 @@ export type FreeGeminiModel = {
   name: string;
 };
 
+/*
+ * Free-tier allowlist.
+ * The app will only select models listed here AND returned by the API.
+ * Google can change model availability and free-tier eligibility.
+ */
 export const FREE_GEMINI_MODELS: FreeGeminiModel[] = [
   { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
   { id: "gemini-3.7-flash", name: "Gemini 3.7 Flash" },
   { id: "gemini-3.6-flash", name: "Gemini 3.6 Flash" },
+  { id: "gemini-3.5-flash", name: "Gemini 3.5 Flash" },
+  { id: "gemini-3-flash-preview", name: "Gemini 3 Flash Preview" },
+  { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite" },
   { id: "gemini-3.1-flash-lite", name: "Gemini 3.1 Flash-Lite" },
   { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" },
   { id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite" }
 ];
+
+type TwinContext = {
+  name?: string;
+  archetype?: string;
+  note?: string;
+};
 
 type GeminiArgs = {
   apiKey: string;
   prompt: string;
   lang: "en" | "ur";
   model?: string;
-  twin?: {
-    name?: string;
-    archetype?: string;
-    note?: string;
-  };
+  twin?: TwinContext;
   history?: GeminiHistory[];
 };
 
+type ApiModel = {
+  name?: string;
+  displayName?: string;
+  supportedGenerationMethods?: string[];
+};
+
+type ModelsResponse = {
+  models?: ApiModel[];
+  error?: {
+    message?: string;
+  };
+};
+
 type GeminiResponse = {
-  error?: { message?: string };
+  error?: {
+    message?: string;
+  };
   candidates?: Array<{
     content?: {
-      parts?: Array<{ text?: string }>;
+      parts?: Array<{
+        text?: string;
+      }>;
     };
   }>;
 };
+
+type RequestResult = {
+  answer: string;
+  status: number;
+  message: string;
+};
+
+const API_BASE =
+  "https://generativelanguage.googleapis.com/v1beta";
+
+async function readJson<T>(response: Response): Promise<T> {
+  return response.json().catch(() => ({} as T));
+}
+
+/*
+ * Ask Google's API which allowlisted models this key can access.
+ * This checks model availability, not your personal quota.
+ */
+export async function listFreeGeminiModels(
+  apiKey: string
+): Promise<FreeGeminiModel[]> {
+  if (!apiKey.trim()) {
+    throw new Error("Add your Gemini API key first.");
+  }
+
+  const response = await fetch(`${API_BASE}/models`, {
+    method: "GET",
+    headers: {
+      "x-goog-api-key": apiKey.trim()
+    }
+  });
+
+  const data = await readJson<ModelsResponse>(response);
+
+  if (!response.ok) {
+    throw new Error(
+      data.error?.message || "Could not load Gemini models. Check your API key."
+    );
+  }
+
+  const availableIds = new Set(
+    (data.models || [])
+      .filter(model =>
+        model.supportedGenerationMethods?.includes("generateContent")
+      )
+      .map(model => (model.name || "").replace(/^models\//, ""))
+  );
+
+  return FREE_GEMINI_MODELS.filter(model =>
+    availableIds.has(model.id)
+  );
+}
 
 async function requestModel(
   apiKey: string,
@@ -47,9 +126,9 @@ async function requestModel(
     role: "user" | "model";
     parts: Array<{ text: string }>;
   }>
-): Promise<{ answer: string; status: number; message: string }> {
+): Promise<RequestResult> {
   const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    `${API_BASE}/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: "POST",
       headers: {
@@ -69,7 +148,7 @@ async function requestModel(
     }
   );
 
-  const data = await response.json().catch(() => ({})) as GeminiResponse;
+  const data = await readJson<GeminiResponse>(response);
 
   if (!response.ok) {
     return {
@@ -79,10 +158,10 @@ async function requestModel(
     };
   }
 
-  const answer = data.candidates?.[0]?.content?.parts
-    ?.map(part => part.text || "")
+  const answer = (data.candidates?.[0]?.content?.parts || [])
+    .map(part => part.text || "")
     .join("")
-    .trim() || "";
+    .trim();
 
   return {
     answer,
@@ -99,13 +178,22 @@ export async function askGemini({
   twin,
   history = []
 }: GeminiArgs): Promise<string> {
-  if (!apiKey.trim()) {
+  const key = apiKey.trim();
+
+  if (!key) {
     throw new Error("Add your Gemini API key in Settings first.");
   }
 
-  const selectedModel = FREE_GEMINI_MODELS.some(item => item.id === model)
-    ? model!
-    : FREE_GEMINI_MODELS[0].id;
+  /*
+   * Never send a model outside the app's explicit allowlist.
+   */
+  const selectedModel = FREE_GEMINI_MODELS.find(
+    item => item.id === model
+  );
+
+  if (!selectedModel) {
+    throw new Error("Selected model is not in the free-model allowlist.");
+  }
 
   const system = [
     "You are MIRROR X, a thoughtful personal AI companion.",
@@ -132,55 +220,84 @@ export async function askGemini({
     }
   ];
 
+  /*
+   * Discover the models accessible to this key.
+   * If discovery fails, do not silently try an unknown model.
+   */
+  const availableModels = await listFreeGeminiModels(key);
+
+  if (!availableModels.some(item => item.id === selectedModel.id)) {
+    throw new Error(
+      "This model is not currently available for your API key. Choose another listed model."
+    );
+  }
+
+  /*
+   * Only try models that are both allowlisted and returned by Google's API.
+   * A 503 may try another free-allowlisted model.
+   * A 429 stops immediately. There is no paid-model fallback.
+   */
   const modelsToTry = [
     selectedModel,
-    ...FREE_GEMINI_MODELS
-      .map(item => item.id)
-      .filter(id => id !== selectedModel)
+    ...availableModels.filter(item => item.id !== selectedModel.id)
   ];
 
-  let lastMessage = "All available free Gemini models are temporarily unavailable.";
+  let lastMessage =
+    "All available free-allowlisted Gemini models are temporarily unavailable.";
 
   for (const currentModel of modelsToTry) {
-    let result: Awaited<ReturnType<typeof requestModel>>;
+    let result: RequestResult;
 
     try {
       result = await requestModel(
-        apiKey,
-        currentModel,
+        key,
+        currentModel.id,
         system,
         contents
       );
     } catch {
-      throw new Error("Network error. Check your internet connection.");
+      throw new Error(
+        "Network error. Check your internet connection and try again."
+      );
     }
 
-    if (result.status === 200 && result.answer) {
+    if (result.status >= 200 && result.status < 300 && result.answer) {
       return result.answer;
     }
 
     if (result.status === 503) {
-      lastMessage = "Gemini model is busy. Trying another free model...";
+      lastMessage =
+        "Gemini is busy. Trying another available free-allowlisted model...";
       continue;
     }
 
     if (result.status === 429) {
       throw new Error(
-        "Free Gemini quota reached. Please try again later. No paid fallback was used."
+        "Gemini free-tier quota reached. Please try again later. No paid fallback was used."
       );
     }
 
-    if (result.status === 400 || result.status === 403 || result.status === 404) {
+    if (
+      result.status === 400 ||
+      result.status === 401 ||
+      result.status === 403 ||
+      result.status === 404
+    ) {
       throw new Error(
-        "API key or model access problem. Check your Gemini key and model access."
+        result.message ||
+        "Gemini key or model access problem. Check your API key and model access."
       );
     }
 
-    if (result.status !== 200) {
-      throw new Error(result.message || "Gemini request failed.");
+    if (result.status >= 200 && result.status < 300) {
+      throw new Error(
+        "Gemini returned an empty answer. Please try again."
+      );
     }
 
-    throw new Error("Gemini returned an empty answer. Please try again.");
+    throw new Error(
+      result.message || "Gemini request failed."
+    );
   }
 
   throw new Error(lastMessage);
