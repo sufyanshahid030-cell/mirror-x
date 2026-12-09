@@ -15,6 +15,8 @@ type GeminiArgs = {
   history?: GeminiHistory[];
 };
 
+const MODEL = "gemini-3.8-flash";
+
 export async function askGemini({
   apiKey,
   prompt,
@@ -23,19 +25,16 @@ export async function askGemini({
   history = []
 }: GeminiArgs): Promise<string> {
   if (!apiKey.trim()) {
-    throw new Error("Add your Gemini API key in Settings first.");
+    throw new Error("Gemini API key is missing.");
   }
-
-  const language = lang === "ur"
-    ? "Reply in natural Roman Urdu only."
-    : "Reply in English.";
 
   const system = [
     "You are MIRROR X, a thoughtful personal AI companion.",
     "Be helpful, warm, clear, honest and practical.",
     "Never claim to predict the user's actual future.",
-    "Do not invent personal facts.",
-    language,
+    lang === "ur"
+      ? "Reply in natural Roman Urdu."
+      : "Reply in English.",
     `Twin name: ${twin?.name || "Not provided"}.`,
     `Twin style: ${twin?.archetype || "The Explorer"}.`,
     `User goal: ${twin?.note || "Not provided"}.`,
@@ -53,37 +52,57 @@ export async function askGemini({
     }
   ];
 
-  const response = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
-      },
-      body: JSON.stringify({
-        system_instruction: {
-          parts: [{ text: system }]
-        },
-        contents,
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 700
-        }
-      })
-    }
-  );
+  let response: Response;
 
-  const data = await response.json();
+  try {
+    response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey.trim()
+        },
+        body: JSON.stringify({
+          system_instruction: {
+            parts: [{ text: system }]
+          },
+          contents,
+          generationConfig: {
+            temperature: 0.7,
+            maxOutputTokens: 700
+          }
+        })
+      }
+    );
+  } catch {
+    throw new Error(
+      "Network error. Check your internet connection and try again."
+    );
+  }
+
+  const raw = await response.text();
+
+  let data: any;
+
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw new Error(
+      `Google returned an unexpected response (HTTP ${response.status}).`
+    );
+  }
 
   if (!response.ok) {
-    if (response.status === 429) {
-      throw new Error("Free quota limit reached. Try again later. Do not enable billing.");
-    }
-    if (response.status === 400 || response.status === 403) {
-      throw new Error("API key or model access problem. Check your key and free-tier access.");
-    }
-    throw new Error(data?.error?.message || "Gemini request failed.");
+    const googleMessage =
+      data?.error?.message || "No detailed error provided.";
+
+    const googleStatus =
+      data?.error?.status || "UNKNOWN";
+
+    throw new Error(
+      `Google Gemini Error ${response.status} (${googleStatus}): ${googleMessage}`
+    );
   }
 
   const answer = data?.candidates?.[0]?.content?.parts
@@ -92,7 +111,12 @@ export async function askGemini({
     .trim();
 
   if (!answer) {
-    throw new Error("Gemini returned an empty answer. Please try again.");
+    const reason =
+      data?.promptFeedback?.blockReason ||
+      data?.candidates?.[0]?.finishReason ||
+      "No response text";
+
+    throw new Error(`Gemini returned no answer: ${reason}`);
   }
 
   return answer;
