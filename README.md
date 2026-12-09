@@ -11,7 +11,7 @@ MIRROR X is a mobile-first, responsive digital-twin web app built with React, Ty
 - **AI Translation:** translate between supported languages including English, Roman Urdu, Urdu, Punjabi, Arabic, Hindi, French, German, Spanish, Chinese, Japanese and Turkish.
 - **AI Coding Assistant:** generate, explain, debug and review code in common programming languages. It does not execute code.
 - **Personal Life Manager:** manage tasks, priorities, due dates, goals, quick notes and a manual habit checklist.
-- **Voice Chat:** browser speech recognition and speech playback around Gemini text replies. This is not Gemini Live; speech support depends on the browser and device.
+- **Voice Chat:** browser speech recognition and speech playback around Gemini text replies. Users choose a female or male assistant persona; the browser voice is selected by available voice-name hints and may fall back if the device does not provide a matching voice. This is not Gemini Live; speech support depends on the browser and device.
 - **App Control shortcuts:** open WhatsApp with a prepared message draft and launch supported app/web shortcuts. MIRROR X does not send WhatsApp messages automatically and does not control other apps in the background.
 
 ## Free-use and privacy notes
