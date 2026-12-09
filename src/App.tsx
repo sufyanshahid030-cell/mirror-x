@@ -937,6 +937,27 @@ export default function App() {
         </div>
       </header>
 
+      <nav className="top-feature-nav glass" aria-label="All MIRROR X features">
+        {nav.map(item => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`top-feature-link ${tab === item.id ? "active" : ""}`}
+              aria-current={tab === item.id ? "page" : undefined}
+              onClick={() => {
+                setTab(item.id);
+                setMobileMenu(false);
+              }}
+            >
+              <Icon size={15} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
       <div className="layout">
         <aside className={`sidebar glass ${mobileMenu ? "sidebar-open" : ""}`}>
           <div className="side-label">
