@@ -386,7 +386,7 @@ export default function App() {
         return next;
       });
     } finally {
-      selectedFiles.forEach(item => URL.revokeObjectURL(item.previewUrl));
+      // Keep local preview URLs alive so sent attachment thumbnails remain visible in chat.
       setAiBusy(false);
     }
   }
