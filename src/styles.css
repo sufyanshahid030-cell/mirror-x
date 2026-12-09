@@ -1727,3 +1727,39 @@ button:disabled {
 .backup-card .api-key-actions button{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .backup-card .ai-help{line-height:1.65}
 @media(max-width:480px){.backup-card{padding:15px}.backup-card .api-key-actions{display:grid;grid-template-columns:1fr}.backup-card .api-key-actions button{width:100%}}
+
+
+/* Always-on ambient motion: lightweight, transform/background-only animation. */
+body {
+  background-size: 160% 160%, 160% 160%, 100% 100%;
+  animation: mirrorXBackgroundDrift 28s ease-in-out infinite alternate;
+}
+.ambient {
+  will-change: transform;
+}
+.ambient-one {
+  animation: mirrorXOrbOne 22s ease-in-out infinite alternate;
+}
+.ambient-two {
+  animation: mirrorXOrbTwo 26s ease-in-out infinite alternate;
+}
+@keyframes mirrorXBackgroundDrift {
+  0% { background-position: 0% 0%, 100% 100%, 0 0; }
+  50% { background-position: 75% 30%, 25% 70%, 0 0; }
+  100% { background-position: 100% 80%, 0% 20%, 0 0; }
+}
+@keyframes mirrorXOrbOne {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-42px, 34px, 0) scale(1.08); }
+  100% { transform: translate3d(-18px, -28px, 0) scale(.96); }
+}
+@keyframes mirrorXOrbTwo {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(38px, -30px, 0) scale(1.1); }
+  100% { transform: translate3d(18px, 24px, 0) scale(.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body, .ambient-one, .ambient-two {
+    animation: none !important;
+  }
+}
