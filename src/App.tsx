@@ -648,27 +648,58 @@ export default function App() {
       setAiError("Speech recognition is not supported in this browser. Try Chrome on Android, or type your message below.");
       return;
     }
-    if (recognitionRef.current) recognitionRef.current.abort();
+    const previousRecognition = recognitionRef.current;
+    if (previousRecognition) {
+      previousRecognition.onend = null;
+      previousRecognition.onerror = null;
+      previousRecognition.onresult = null;
+      previousRecognition.abort();
+    }
+
     const recognition = new SpeechRecognition();
     recognition.lang = lang === "en" ? "en-US" : "ur-PK";
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
     recognition.onstart = () => { setVoiceListening(true); setAiError(""); };
     recognition.onresult = (event: any) => {
-      const spoken = event.results?.[0]?.[0]?.transcript || "";
+      const spoken = event.results?.[0]?.[0]?.transcript?.trim() || "";
+      if (!spoken) {
+        setAiError("I couldn't hear any words. Please try again.");
+        return;
+      }
       setVoiceInput(spoken);
       void answerVoice(spoken);
     };
     recognition.onerror = (event: any) => {
-      if (event.error !== "no-speech" && event.error !== "aborted") setAiError("Mic issue: " + event.error + ". Check microphone permission.");
+      const messages: Record<string, string> = {
+        "not-allowed": "Microphone permission is blocked. Allow microphone access in your browser settings.",
+        "service-not-allowed": "Speech recognition is unavailable. Check your browser speech service.",
+        "audio-capture": "No microphone was found. Check your device microphone.",
+        "network": "Speech recognition needs an internet connection. Please try again online.",
+        "no-speech": "No speech detected. Tap Start talking and speak clearly."
+      };
+      if (event.error !== "aborted") {
+        setAiError(messages[event.error] || ("Microphone issue: " + event.error + ". Please try again."));
+      }
     };
-    recognition.onend = () => setVoiceListening(false);
+    recognition.onend = () => {
+      if (recognitionRef.current === recognition) recognitionRef.current = null;
+      setVoiceListening(false);
+    };
     recognitionRef.current = recognition;
-    try { recognition.start(); } catch { setVoiceListening(false); setAiError("Microphone could not start. Try again."); }
+    try {
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+      setVoiceListening(false);
+      setAiError("Microphone could not start. Check permission and try again.");
+    }
   }
 
   function stopVoiceListening() {
-    recognitionRef.current?.stop?.();
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    recognition?.abort?.();
     setVoiceListening(false);
   }
 
