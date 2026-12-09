@@ -262,7 +262,7 @@ export async function askGemini({
     {
       role: "user" as const,
       parts: [
-        { text: prompt.slice(0, 3000) },
+        { text: prompt.slice(0, 6000) },
         ...attachments.map(file => ({
           inline_data: {
             mime_type: file.mimeType,
