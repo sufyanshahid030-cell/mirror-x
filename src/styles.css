@@ -1697,3 +1697,24 @@ button:disabled {
     background: #3a2a52 !important;
   }
 }
+
+
+/* WhatsApp and app launcher workspace */
+.app-control-card{border-radius:20px;padding:20px;margin:18px 0;display:flex;flex-direction:column;gap:10px}
+.app-control-heading{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.app-control-icon{width:46px;height:46px;border-radius:14px;background:#25d36620;color:#65e59a;display:grid;place-items:center}
+.app-control-heading b{display:block;font-size:15px;color:#f0e8fa}
+.app-control-heading small{display:block;color:#9e94af;font-size:10px;margin-top:4px}
+.app-control-card label{font-size:10px;letter-spacing:1.2px;color:#c0a5ec;font-weight:700;margin-top:7px}
+.app-control-input,.app-control-textarea{width:100%;min-width:0;background:#090812;border:1px solid var(--line);border-radius:11px;padding:12px;color:#f7f2ff;outline:0;font:inherit;font-size:12px}
+.app-control-textarea{resize:vertical;line-height:1.6}
+.app-control-input:focus,.app-control-textarea:focus{border-color:#a47bd5}
+.app-control-hint{font-size:10px;color:#9389a2;line-height:1.5}
+.app-control-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:4px}
+.app-control-actions .primary-btn,.app-control-actions .secondary-btn{width:auto;margin:0;display:flex;align-items:center;justify-content:center;gap:7px}
+.app-control-actions .secondary-btn:disabled{opacity:.45;cursor:not-allowed}
+.app-control-safe{font-size:10px;line-height:1.6;color:#a99bb9;border-left:2px solid #25d366;padding-left:10px;margin:5px 0 0}
+.app-launch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.app-launch-grid button{min-height:76px;border:1px solid var(--line);border-radius:13px;background:#171322;color:#e7dafa;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:11px}
+.app-launch-grid button:active{background:#493465}
+@media(max-width:480px){.app-control-card{padding:15px}.app-control-actions{display:grid;grid-template-columns:1fr}.app-control-actions .primary-btn,.app-control-actions .secondary-btn{width:100%}.app-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
