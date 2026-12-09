@@ -9,16 +9,21 @@ export type FreeGeminiModel = {
 };
 
 export const FREE_GEMINI_MODELS: FreeGeminiModel[] = [
-  { id: "gemini-3.6-flash", name: "Gemini 3.6 Flash" },
-  { id: "gemini-3.1-flash-lite", name: "Gemini 3.1 Flash-Lite" },
-  { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" },
-  { id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite" }
+  {
+    id: "gemini-3-flash-preview",
+    name: "Gemini 3 Flash Preview"
+  },
+  {
+    id: "gemini-2.5-flash-lite",
+    name: "Gemini 2.5 Flash-Lite"
+  }
 ];
 
 type GeminiArgs = {
   apiKey: string;
   prompt: string;
   lang: "en" | "ur" | "mix";
+  model?: string;
   twin?: {
     name?: string;
     archetype?: string;
@@ -34,7 +39,9 @@ type GeminiResponse = {
   };
   candidates?: Array<{
     content?: {
-      parts?: Array<{ text?: string }>;
+      parts?: Array<{
+        text?: string;
+      }>;
     };
   }>;
 };
@@ -98,45 +105,49 @@ async function requestModel(
       .map(part => part.text || "")
       .join("");
 
-    onChunk?.(answer);
+    if (answer) onChunk?.(answer);
 
-    return { answer, status: response.status, message: "" };
+    return {
+      answer: answer.trim(),
+      status: response.status,
+      message: ""
+    };
   }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
+
   let buffer = "";
   let answer = "";
 
   function processEvent(eventText: string) {
-    const lines = eventText.split("\n");
+    const dataText = eventText
+      .split(/\r?\n/)
+      .filter(line => line.startsWith("data:"))
+      .map(line => line.slice(5).trim())
+      .join("\n");
 
-    for (const line of lines) {
-      if (!line.startsWith("data:")) continue;
+    if (!dataText || dataText === "[DONE]") return;
 
-      const raw = line.slice(5).trim();
-      if (!raw || raw === "[DONE]") continue;
+    let data: GeminiResponse;
 
-      let data: GeminiResponse;
+    try {
+      data = JSON.parse(dataText) as GeminiResponse;
+    } catch {
+      return;
+    }
 
-      try {
-        data = JSON.parse(raw) as GeminiResponse;
-      } catch {
-        continue;
-      }
+    if (data.error?.message) {
+      throw new Error(data.error.message);
+    }
 
-      if (data.error?.message) {
-        throw new Error(data.error.message);
-      }
+    const chunk = (data.candidates?.[0]?.content?.parts || [])
+      .map(part => part.text || "")
+      .join("");
 
-      const chunk = (data.candidates?.[0]?.content?.parts || [])
-        .map(part => part.text || "")
-        .join("");
-
-      if (chunk) {
-        answer += chunk;
-        onChunk?.(chunk);
-      }
+    if (chunk) {
+      answer += chunk;
+      onChunk?.(chunk);
     }
   }
 
@@ -148,7 +159,7 @@ async function requestModel(
 
       buffer += decoder.decode(value, { stream: true });
 
-      const events = buffer.split("\n\n");
+      const events = buffer.split(/\r?\n\r?\n/);
       buffer = events.pop() || "";
 
       for (const event of events) {
@@ -176,6 +187,7 @@ export async function askGemini({
   apiKey,
   prompt,
   lang,
+  model,
   twin,
   history = [],
   onChunk
@@ -183,6 +195,23 @@ export async function askGemini({
   if (!apiKey.trim()) {
     throw new Error("Add your Gemini API key in Settings first.");
   }
+
+  const selectedModel = model
+    ? FREE_GEMINI_MODELS.find(item => item.id === model)
+    : FREE_GEMINI_MODELS[0];
+
+  if (!selectedModel) {
+    throw new Error(
+      "Selected model is not in the free model allowlist."
+    );
+  }
+
+  const modelsToTry = [
+    selectedModel,
+    ...FREE_GEMINI_MODELS.filter(
+      item => item.id !== selectedModel.id
+    )
+  ];
 
   const system = [
     "You are MIRROR X, a thoughtful personal AI companion.",
@@ -211,24 +240,20 @@ export async function askGemini({
     }
   ];
 
-  for (const model of FREE_GEMINI_MODELS) {
+  for (const currentModel of modelsToTry) {
     let result: ModelResult;
 
     try {
       result = await requestModel(
         apiKey,
-        model.id,
+        currentModel.id,
         system,
         contents,
         onChunk
       );
-    } catch (error) {
-      if (error instanceof Error && error.message !== "Failed to fetch") {
-        throw error;
-      }
-
+    } catch {
       throw new Error(
-        "Network error. Check your internet connection."
+        "Network or streaming error. Check your internet and try again."
       );
     }
 
@@ -238,14 +263,17 @@ export async function askGemini({
       throw new Error("Gemini returned an empty response.");
     }
 
-    if (result.status === 503 || result.status === 404) {
-      continue;
-    }
-
     if (result.status === 429) {
       throw new Error(
         "Gemini free-tier quota reached. Try again later. No paid fallback was used."
       );
+    }
+
+    if (
+      result.status === 503 ||
+      result.status === 404
+    ) {
+      continue;
     }
 
     throw new Error(
