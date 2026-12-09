@@ -210,6 +210,7 @@ export default function App() {
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceSpeaking, setVoiceSpeaking] = useState(false);
+  const [voicePaused, setVoicePaused] = useState(false);
   const recognitionRef = useRef<any>(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -663,6 +664,7 @@ export default function App() {
   }
 
   function startVoiceListening() {
+    stopVoiceSpeaking();
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
       setAiError("Speech recognition is not supported in this browser. Try Chrome on Android, or type your message below.");
@@ -760,18 +762,43 @@ export default function App() {
     else if (languageVoices[0]) utterance.voice = languageVoices[0];
 
     utterance.rate = 1.02;
-    utterance.onstart = () => setVoiceSpeaking(true);
-    utterance.onend = () => setVoiceSpeaking(synth.speaking);
-    utterance.onerror = () => {
+    utterance.onstart = () => {
+      setVoiceSpeaking(true);
+      setVoicePaused(false);
+    };
+    utterance.onend = () => {
+      setVoiceSpeaking(synth.speaking);
+      setVoicePaused(synth.paused);
+    };
+    utterance.onerror = event => {
       setVoiceSpeaking(false);
-      setAiError("The selected device voice could not play. Check your text-to-speech settings.");
+      setVoicePaused(false);
+      if (event.error !== "canceled" && event.error !== "interrupted") {
+        setAiError("The selected device voice could not play. Check your text-to-speech settings.");
+      }
     };
     synth.speak(utterance);
+  }
+
+  function pauseVoiceSpeaking() {
+    const synth = window.speechSynthesis;
+    if (!synth?.speaking || synth.paused) return;
+    synth.pause();
+    setVoicePaused(true);
+  }
+
+  function resumeVoiceSpeaking() {
+    const synth = window.speechSynthesis;
+    if (!synth?.paused) return;
+    synth.resume();
+    setVoicePaused(false);
+    setVoiceSpeaking(true);
   }
 
   function stopVoiceSpeaking() {
     window.speechSynthesis?.cancel?.();
     setVoiceSpeaking(false);
+    setVoicePaused(false);
   }
 
   function addMilestone() {
@@ -1623,7 +1650,14 @@ export default function App() {
                   ) : (
                     <button className="primary-btn" onClick={stopVoiceListening}><X size={17} /> Stop listening</button>
                   )}
-                  {voiceSpeaking && <button className="secondary-btn" onClick={stopVoiceSpeaking}>Stop voice</button>}
+                  {(voiceSpeaking || voicePaused) && (
+                    <>
+                      {voicePaused
+                        ? <button className="secondary-btn" onClick={resumeVoiceSpeaking}><Play size={15} /> Resume voice</button>
+                        : <button className="secondary-btn" onClick={pauseVoiceSpeaking}>Pause voice</button>}
+                      <button className="secondary-btn" onClick={stopVoiceSpeaking}><X size={15} /> Stop voice</button>
+                    </>
+                  )}
                 </div>
                 <label htmlFor="voice-text">OR TYPE A MESSAGE</label>
                 <textarea id="voice-text" rows={3} maxLength={1200} value={voiceInput} onChange={e => setVoiceInput(e.target.value)} placeholder="Type what you want to say…" />
