@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, ArrowRight, Atom, Brain, Check, ChevronRight,
+  Activity, ArrowRight, Atom, Brain, Check, ChevronRight,\n  Smartphone, MessageCircle, Play, MapPin, Mail, Instagram, Send,
   CircleHelp, Clock3, Copy, GitBranch, Globe2, Home,
   Languages, Code2, LockKeyhole, Menu, Plus, Settings2, Share2,
   Sparkles, Target, Trash2, UserRound, WandSparkles, X,
@@ -34,7 +34,7 @@ type Message = {
 type Language = "en" | "ur" | "mix";
 type MemoryItem = { id: string; text: string; createdAt: string };
 type LifeTask = { id: string; title: string; dueDate: string; priority: "Low" | "Medium" | "High"; done: boolean };
-type Tab = "home" | "twin" | "scenarios" | "timeline" | "life" | "memory" | "translate" | "coding" | "voice" | "settings";
+type Tab = "home" | "twin" | "scenarios" | "timeline" | "life" | "memory" | "translate" | "coding" | "voice" | "apps" | "settings";
 
 const STORE = "mirror-x-v1";
 
@@ -192,7 +192,7 @@ export default function App() {
   const [codingInput, setCodingInput] = useState("");
   const [codingResult, setCodingResult] = useState("");
   const [codingBusy, setCodingBusy] = useState(false);
-  const [voiceInput, setVoiceInput] = useState("");
+  const [whatsAppNumber, setWhatsAppNumber] = useState("");\n  const [whatsAppMessage, setWhatsAppMessage] = useState("");\n  const [voiceInput, setVoiceInput] = useState("");
   const [voiceReply, setVoiceReply] = useState("");
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceListening, setVoiceListening] = useState(false);
@@ -254,7 +254,7 @@ export default function App() {
     { id: "memory" as Tab, label: lang === "en" ? "Memory" : "Yaadein", icon: Brain },
     { id: "translate" as Tab, label: lang === "en" ? "Translate" : "Tarjuma", icon: Languages },
     { id: "coding" as Tab, label: lang === "en" ? "AI Coding" : "Code Assistant", icon: Code2 },
-    { id: "voice" as Tab, label: lang === "en" ? "Voice Chat" : "Voice Chat", icon: Mic },
+    { id: "voice" as Tab, label: lang === "en" ? "Voice Chat" : "Voice Chat", icon: Mic },\n    { id: "apps" as Tab, label: lang === "en" ? "App Control" : "Apps Control", icon: Smartphone },
     { id: "settings" as Tab, label: t.settings, icon: Settings2 }
   ], [t]);
 
@@ -464,6 +464,32 @@ export default function App() {
     } finally {
       setAiBusy(false);
     }
+  }
+
+
+  function openWhatsApp() {
+    const digits = whatsAppNumber.replace(/\\D/g, "");
+    if (whatsAppNumber.trim() && (digits.length < 8 || digits.length > 15)) {
+      setToast("Enter a valid phone number with country code.");
+      return;
+    }
+    const base = digits ? `https://wa.me/${digits}` : "https://wa.me/";
+    const url = whatsAppMessage.trim() ? `${base}?text=${encodeURIComponent(whatsAppMessage.trim())}` : base;
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  async function copyWhatsAppMessage() {
+    try {
+      await navigator.clipboard.writeText(whatsAppMessage);
+      setToast("Message draft copied.");
+    } catch {
+      setToast("Copy not available in this browser.");
+    }
+  }
+
+  function openAppLink(url: string, appName: string) {
+    window.open(url, "_blank", "noopener,noreferrer");
+    setToast(`Opening ${appName}…`);
   }
 
   function saveApiKey() {
@@ -1348,7 +1374,44 @@ export default function App() {
             </section>
           )}
 
-          {tab === "coding" && (
+                    {tab === "apps" && (
+            <section className="page-enter narrow-page">
+              <div className="eyebrow"><Smartphone size={14} /> APP CONTROL</div>
+              <h1>Your apps,<br /><em>one space.</em></h1>
+              <p className="lead">Open supported apps and prepare WhatsApp messages. You always review and send messages yourself.</p>
+
+              <div className="glass app-control-card">
+                <div className="app-control-heading">
+                  <div className="app-control-icon"><MessageCircle size={23} /></div>
+                  <div><b>WhatsApp</b><small>Open a chat or prepare a message</small></div>
+                </div>
+                <label htmlFor="wa-number">PHONE NUMBER (WITH COUNTRY CODE)</label>
+                <input id="wa-number" className="app-control-input" type="tel" inputMode="tel" placeholder="e.g. 923001234567" value={whatsAppNumber} onChange={e => setWhatsAppNumber(e.target.value)} />
+                <small className="app-control-hint">Digits only is best. Pakistan example starts with 92, without the + sign.</small>
+                <label htmlFor="wa-message">MESSAGE DRAFT</label>
+                <textarea id="wa-message" className="app-control-textarea" rows={4} maxLength={2000} placeholder="Write your WhatsApp message…" value={whatsAppMessage} onChange={e => setWhatsAppMessage(e.target.value)} />
+                <div className="app-control-actions">
+                  <button className="primary-btn" onClick={openWhatsApp}> <MessageCircle size={15} /> Open WhatsApp</button>
+                  <button className="secondary-btn" onClick={copyWhatsAppMessage} disabled={!whatsAppMessage.trim()}><Copy size={14} /> Copy draft</button>
+                </div>
+                <p className="app-control-safe">MIRROR X never sends a message automatically. WhatsApp opens with your draft; check it and tap Send yourself.</p>
+              </div>
+
+              <div className="glass app-control-card">
+                <div className="eyebrow">QUICK APP LAUNCHER</div>
+                <div className="app-launch-grid">
+                  <button onClick={() => openAppLink("https://www.youtube.com", "YouTube")}><Play size={18} /><span>YouTube</span></button>
+                  <button onClick={() => openAppLink("https://www.google.com/maps", "Google Maps")}><MapPin size={18} /><span>Maps</span></button>
+                  <button onClick={() => openAppLink("https://mail.google.com", "Gmail")}><Mail size={18} /><span>Gmail</span></button>
+                  <button onClick={() => openAppLink("https://www.instagram.com", "Instagram")}><Instagram size={18} /><span>Instagram</span></button>
+                  <button onClick={() => openAppLink("https://t.me", "Telegram")}><Send size={18} /><span>Telegram</span></button>
+                  <button onClick={() => openAppLink("https://www.google.com", "Google")}><Globe2 size={18} /><span>Google</span></button>
+                </div>
+              </div>
+            </section>
+          )}
+
+{tab === "coding" && (
             <section className="page-enter narrow-page">
               <div className="eyebrow"><Code2 size={14} /> CODE WORKSPACE</div>
               <h1>AI<br /><em>coding lab.</em></h1>
