@@ -774,6 +774,18 @@ button:disabled {
   color: #b89be8;
 }
 
+.message-time {
+  display: block;
+  margin-top: 2px;
+  color: #8f849e;
+  font-size: 9px;
+  line-height: 1.2;
+}
+
+.message.user .message-time {
+  text-align: right;
+}
+
 .message p {
   padding: 12px 14px;
   border-radius: 4px 14px 14px 14px;
