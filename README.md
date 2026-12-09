@@ -43,7 +43,7 @@ The static build is written to `dist/`.
 
 The app is hosted as a static site on GitHub Pages and can be opened in an Android browser. Use the browser's **Add to Home screen** option where available.
 
-This repository is currently a web app/PWA starter, **not a native Android APK**. Full Android accessibility-based app control, dependable background reminders, and native integrations require a separate Android layer, explicit permissions and platform-policy review. Native packaging should happen only after the web release is tested.
+The repository now includes a Capacitor Android wrapper and a GitHub Actions workflow that builds an installable **debug APK**. On each push to `main`, open the Actions tab, select **Build MIRROR X Android APK**, and download the `MIRROR-X-Android-APK` artifact when the run succeeds. The APK is currently a debug build for personal testing, not a Play Store release. Android app-control, background reminders and native integrations still need separate implementation and permissions. Google sign-in inside Android WebView must be tested on a real device; Google may block embedded user agents, in which case a native Firebase Google sign-in integration will be needed.
 
 ## Project structure
 
@@ -62,4 +62,4 @@ mirror-x/
 
 ## Build validation
 
-GitHub Actions runs the TypeScript/Vite production build and deploys the site when changes are pushed to the main branch.
+GitHub Actions runs the TypeScript/Vite production build and deploys the site when changes are pushed to the main branch. A separate `Build MIRROR X Android APK` workflow generates the Capacitor Android project, builds the debug APK and uploads it as a 30-day Actions artifact.
