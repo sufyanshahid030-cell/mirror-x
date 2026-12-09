@@ -8,6 +8,7 @@ import {
   Paperclip, Camera, Mic, FileText, Image as ImageIcon, Download, Upload
 } from "lucide-react";
 import { askGemini, type GeminiAttachment, type GeminiHistory } from "./gemini";
+import { auth } from "./firebase";
 
 type Twin = {
   id: string;
@@ -1019,7 +1020,7 @@ export default function App() {
               <h1>
                 {t.greeting}
                 <br />
-                <em>{current?.name || name || "Creator"}.</em>
+                <em>{auth.currentUser?.displayName || current?.name || name || "Creator"}.</em>
               </h1>
 
               <p className="lead">{t.subtitle}</p>
@@ -1107,7 +1108,7 @@ export default function App() {
               <h1>
                 {t.yourTwin}
                 <br />
-                <em>{current?.name || "?"}</em>
+                <em>{auth.currentUser?.displayName || current?.name || "?"}</em>
               </h1>
 
               {!current ? (
@@ -1126,7 +1127,7 @@ export default function App() {
                     </div>
 
                     <span className="pill">DIGITAL TWIN · LOCAL</span>
-                    <h2>{current.name}</h2>
+                    <h2>{auth.currentUser?.displayName || current.name}</h2>
                     <p>{current.archetype}</p>
 
                     <div className="profile-goal">
