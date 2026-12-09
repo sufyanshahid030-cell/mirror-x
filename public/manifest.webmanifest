@@ -3,8 +3,17 @@
   "short_name": "MIRROR X",
   "description": "Meet the other version of you.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#090812",
   "theme_color": "#090812",
-  "icons": []
+  "icons": [
+    {
+      "src": "./mirrorx-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
