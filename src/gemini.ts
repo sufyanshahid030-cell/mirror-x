@@ -3,6 +3,12 @@ export type GeminiHistory = {
   text: string;
 };
 
+export type GeminiAttachment = {
+  mimeType: string;
+  data: string;
+  displayName?: string;
+};
+
 export type FreeGeminiModel = {
   id: string;
   name: string;
@@ -30,6 +36,7 @@ type GeminiArgs = {
     note?: string;
   };
   history?: GeminiHistory[];
+  attachments?: GeminiAttachment[];
   onChunk?: (chunk: string) => void;
 };
 
@@ -63,7 +70,7 @@ async function requestModel(
   system: string,
   contents: Array<{
     role: "user" | "model";
-    parts: Array<{ text: string }>;
+    parts: Array<{ text?: string; inline_data?: { mime_type: string; data: string } }>;
   }>,
   onChunk?: (chunk: string) => void
 ): Promise<ModelResult> {
@@ -205,6 +212,7 @@ export async function askGemini({
   model,
   twin,
   history = [],
+  attachments = [],
   onChunk
 }: GeminiArgs): Promise<string> {
   if (!apiKey.trim()) {
@@ -248,9 +256,15 @@ export async function askGemini({
     ...recentHistory,
     {
       role: "user" as const,
-      parts: [{
-        text: prompt.slice(0, 3000)
-      }]
+      parts: [
+        { text: prompt.slice(0, 3000) },
+        ...attachments.map(file => ({
+          inline_data: {
+            mime_type: file.mimeType,
+            data: file.data
+          }
+        }))
+      ]
     }
   ];
 
