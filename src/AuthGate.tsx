@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
   GoogleAuthProvider,
+  getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
   signInWithRedirect,
@@ -19,7 +20,19 @@ export default function AuthGate({ children }: Props) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => onAuthStateChanged(auth, next => {
+  useEffect(() => {
+    let active = true;
+    void getRedirectResult(auth).catch(cause => {
+      if (!active) return;
+      const code = (cause as { code?: string })?.code || "";
+      const messages: Record<string, string> = {
+        "auth/unauthorized-domain": "GitHub Pages domain Firebase Authentication ke Authorized domains mein add karna hoga.",
+        "auth/operation-not-allowed": "Ye login provider Firebase Console mein abhi enable nahi hai.",
+        "auth/network-request-failed": "Internet connection check karke Google login dobara try karo."
+      };
+      setError(messages[code] || (cause instanceof Error ? cause.message : "Google redirect login complete nahi ho saka."));
+    });
+    const unsubscribe = onAuthStateChanged(auth, next => {
     // Keep the local MIRROR X profile name aligned with the signed-in Google account.
     if (next?.displayName) {
       try {
@@ -41,7 +54,9 @@ export default function AuthGate({ children }: Props) {
     }
     setUser(next);
     setChecking(false);
-  }), []);
+    });
+    return () => { active = false; unsubscribe(); };
+  }, []);
 
   async function login() {
     setBusy("google");
