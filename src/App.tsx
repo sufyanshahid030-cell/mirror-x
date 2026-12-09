@@ -211,6 +211,7 @@ export default function App() {
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceSpeaking, setVoiceSpeaking] = useState(false);
   const [voicePaused, setVoicePaused] = useState(false);
+  const [voiceConversation, setVoiceConversation] = useState<GeminiHistory[]>([]);
   const recognitionRef = useRef<any>(null);
   const voiceAbortRef = useRef<AbortController | null>(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
@@ -639,6 +640,7 @@ export default function App() {
         lang,
         twin: current,
         memoryContext,
+        history: voiceConversation,
         prompt: "Reply naturally as a concise spoken conversation. Use short, natural sentences. Avoid markdown, lists and symbols that sound awkward when read aloud. User said: " + prompt,
         maxOutputTokens: 350,
         signal: requestController.signal,
@@ -659,6 +661,12 @@ export default function App() {
           }
         }
       });
+      if (requestController.signal.aborted) return;
+      setVoiceConversation(previous => [
+        ...previous,
+        { role: "user", text: prompt },
+        { role: "model", text: reply }
+      ].slice(-8));
       if (speechBuffer.trim() && "speechSynthesis" in window) {
         speakVoiceReply(speechBuffer.trim(), true);
       }
@@ -673,6 +681,17 @@ export default function App() {
         setVoiceBusy(false);
       }
     }
+  }
+
+  function clearVoiceConversation() {
+    voiceAbortRef.current?.abort();
+    voiceAbortRef.current = null;
+    setVoiceBusy(false);
+    stopVoiceSpeaking();
+    setVoiceConversation([]);
+    setVoiceReply("");
+    setVoiceInput("");
+    setAiError("");
   }
 
   function startVoiceListening() {
@@ -1674,6 +1693,17 @@ export default function App() {
                     </>
                   )}
                 </div>
+                {voiceConversation.length > 0 && (
+                  <div className="voice-reply voice-history">
+                    <div className="result-title"><b>RECENT CONVERSATION</b><button className="secondary-btn" onClick={clearVoiceConversation}>Clear chat</button></div>
+                    {voiceConversation.map((item, index) => (
+                      <div className="voice-history-item" key={index}>
+                        <span>{item.role === "user" ? "YOU" : "MIRROR X"}</span>
+                        <p>{item.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <label htmlFor="voice-text">OR TYPE A MESSAGE</label>
                 <textarea id="voice-text" rows={3} maxLength={1200} value={voiceInput} onChange={e => setVoiceInput(e.target.value)} placeholder="Type what you want to say…" />
                 <button className="primary-btn voice-send" onClick={() => answerVoice(voiceInput)} disabled={!voiceInput.trim() || voiceBusy}><ArrowRight size={16} /> {voiceBusy ? "Thinking…" : "Send to Gemini"}</button>
