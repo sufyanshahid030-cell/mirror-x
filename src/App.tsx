@@ -211,6 +211,7 @@ export default function App() {
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceSpeaking, setVoiceSpeaking] = useState(false);
   const [voicePaused, setVoicePaused] = useState(false);
+  const [wakeWordEnabled, setWakeWordEnabled] = useState(false);
   const [voiceConversation, setVoiceConversation] = useState<GeminiHistory[]>([]);
   const recognitionRef = useRef<any>(null);
   const voiceAbortRef = useRef<AbortController | null>(null);
@@ -693,6 +694,85 @@ export default function App() {
     setVoiceInput("");
     setAiError("");
   }
+
+  function stopWakeWord() {
+    setWakeWordEnabled(false);
+    const active = recognitionRef.current;
+    if (active) {
+      recognitionRef.current = null;
+      active.onend = null;
+      active.onerror = null;
+      active.onresult = null;
+      active.abort();
+    }
+    setVoiceListening(false);
+  }
+
+  function startWakeWord() {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) { setAiError("Wake word is not supported in this browser. Try Chrome on Android."); return; }
+    if (document.visibilityState !== "visible") { setAiError("Keep MIRROR X open on screen to use the wake word."); return; }
+    stopVoiceSpeaking();
+    const old = recognitionRef.current;
+    if (old) { recognitionRef.current = null; old.onend = null; old.onerror = null; old.onresult = null; old.abort(); }
+    const recognition = new SpeechRecognition();
+    recognition.lang = lang === "en" ? "en-US" : "en-PK";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    setWakeWordEnabled(true);
+    setAiError("");
+    recognition.onstart = () => setVoiceListening(true);
+    recognition.onresult = (event: any) => {
+      let heard = "";
+      for (let i = event.resultIndex || 0; i < event.results.length; i++) heard += " " + (event.results[i]?.[0]?.transcript || "");
+      const normalized = heard.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+      if (normalized.includes("hey mirror x") || normalized.includes("hey mirror ex") || normalized.includes("hi mirror x")) {
+        setWakeWordEnabled(false);
+        recognitionRef.current = null;
+        recognition.onend = null;
+        recognition.abort();
+        setVoiceListening(false);
+        setAiError("Wake word detected. Now speak your command.");
+        window.setTimeout(() => startVoiceListening(), 350);
+      }
+    };
+    recognition.onerror = (event: any) => {
+      if (event.error !== "aborted") {
+        setWakeWordEnabled(false);
+        setVoiceListening(false);
+        setAiError(event.error === "not-allowed" ? "Microphone permission is blocked. Allow microphone access in browser settings." : "Wake word listening stopped: " + event.error + ". Tap Enable wake word to retry.");
+      }
+    };
+    recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
+      if (wakeWordEnabled && document.visibilityState === "visible") {
+        window.setTimeout(() => {
+          if (recognitionRef.current === recognition && document.visibilityState === "visible") {
+            try { recognition.start(); } catch { setWakeWordEnabled(false); setVoiceListening(false); setAiError("Wake word listener stopped. Tap Enable wake word to retry."); }
+          }
+        }, 500);
+      } else { recognitionRef.current = null; setVoiceListening(false); }
+    };
+    recognitionRef.current = recognition;
+    try { recognition.start(); } catch {
+      recognitionRef.current = null;
+      setWakeWordEnabled(false);
+      setVoiceListening(false);
+      setAiError("Wake word could not start. Check microphone permission.");
+    }
+  }
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible" && wakeWordEnabled) {
+        stopWakeWord();
+        setAiError("Wake word paused because MIRROR X is no longer on screen. Enable it again when you return.");
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [wakeWordEnabled]);
 
   function startVoiceListening() {
     voiceAbortRef.current?.abort();
@@ -1679,6 +1759,11 @@ export default function App() {
                 </div>
                 <div className="voice-status">{voiceListening ? "LISTENING…" : voiceBusy ? "GEMINI IS THINKING…" : voiceSpeaking ? "SPEAKING…" : "READY WHEN YOU ARE"}</div>
                 <div className="voice-controls">
+                  {!wakeWordEnabled ? (
+                    <button className="secondary-btn" onClick={startWakeWord}><Mic size={16} /> Enable “Hey MIRROR X”</button>
+                  ) : (
+                    <button className="secondary-btn" onClick={stopWakeWord}><X size={16} /> Disable wake word</button>
+                  )}
                   {!voiceListening ? (
                     <button className="primary-btn" onClick={startVoiceListening}><Mic size={17} /> {voiceBusy ? "Interrupt & talk" : "Start talking"}</button>
                   ) : (
@@ -1710,7 +1795,7 @@ export default function App() {
                 {voiceReply && <div className="voice-reply"><span>GEMINI REPLY</span><p>{voiceReply}</p><button className="secondary-btn" onClick={() => speakVoiceReply(voiceReply)}><Mic size={15} /> Play reply again</button></div>}
               </div>
               {aiError && <p className="ai-error">{aiError}</p>}
-              <p className="footnote">Free-tier Gemini text replies. Microphone recognition and spoken playback use your browser/device services, not Gemini Live voice. Voice availability and accent depend on your Android browser and installed speech services. No paid fallback.</p>
+              <p className="footnote">Wake word works only while MIRROR X stays open and visible; it is not an always-on background or screen-off assistant. Browser/device speech recognition and playback are used, not Gemini Live voice. Free-tier Gemini text replies only; no paid fallback.</p>
             </section>
           )}
 
