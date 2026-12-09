@@ -1807,3 +1807,30 @@ body {
   .ambient-two { animation: mirrorXOrbTwo 16s ease-in-out infinite alternate !important; }
   body { animation: none !important; }
 }
+
+
+/* Top feature navigation: every MIRROR X section is reachable from the upper bar. */
+.top-feature-nav{
+  position:sticky;top:8px;z-index:25;
+  width:min(1440px,calc(100% - 48px));margin:10px auto 0;
+  min-height:54px;padding:7px;display:flex;align-items:center;gap:6px;
+  overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;
+  border:1px solid rgba(190,160,235,.22);border-radius:16px;
+  background:rgba(24,19,36,.96);box-shadow:0 8px 28px rgba(0,0,0,.28);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+}
+.top-feature-nav::-webkit-scrollbar{display:none}
+.top-feature-link{
+  flex:0 0 auto;min-height:38px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  border:1px solid transparent;border-radius:11px;background:transparent;color:#bdb2cd;
+  font:600 11px system-ui;white-space:nowrap;cursor:pointer;transition:background .18s,border-color .18s,color .18s;
+}
+.top-feature-link:hover{background:#ffffff0c;color:#f5edff}
+.top-feature-link.active{color:#f4eaff;background:linear-gradient(135deg,#694b91,#3d2b59);border-color:#c7a7f05c;box-shadow:inset 0 1px #ffffff20}
+.top-feature-link.active svg{color:#e5ccff}
+@media(max-width:760px){
+ .top-feature-nav{width:calc(100% - 24px);top:5px;margin-top:8px;min-height:50px;padding:6px;border-radius:13px;gap:4px;background:#191425f5;-webkit-backdrop-filter:none;backdrop-filter:none}
+ .top-feature-link{min-height:36px;padding:0 10px;font-size:10px}
+ .layout{margin-top:10px}
+}
+@media(prefers-reduced-motion:reduce){.top-feature-link{transition:none}}
