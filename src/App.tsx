@@ -214,6 +214,7 @@ export default function App() {
   const [wakeWordEnabled, setWakeWordEnabled] = useState(false);
   const [voiceConversation, setVoiceConversation] = useState<GeminiHistory[]>([]);
   const recognitionRef = useRef<any>(null);
+  const wakeWordActiveRef = useRef(false);
   const voiceAbortRef = useRef<AbortController | null>(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -696,6 +697,7 @@ export default function App() {
   }
 
   function stopWakeWord() {
+    wakeWordActiveRef.current = false;
     setWakeWordEnabled(false);
     const active = recognitionRef.current;
     if (active) {
@@ -720,6 +722,7 @@ export default function App() {
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
+    wakeWordActiveRef.current = true;
     setWakeWordEnabled(true);
     setAiError("");
     recognition.onstart = () => setVoiceListening(true);
@@ -728,6 +731,7 @@ export default function App() {
       for (let i = event.resultIndex || 0; i < event.results.length; i++) heard += " " + (event.results[i]?.[0]?.transcript || "");
       const normalized = heard.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
       if (normalized.includes("hey mirror x") || normalized.includes("hey mirror ex") || normalized.includes("hi mirror x")) {
+        wakeWordActiveRef.current = false;
         setWakeWordEnabled(false);
         recognitionRef.current = null;
         recognition.onend = null;
@@ -739,6 +743,7 @@ export default function App() {
     };
     recognition.onerror = (event: any) => {
       if (event.error !== "aborted") {
+        wakeWordActiveRef.current = false;
         setWakeWordEnabled(false);
         setVoiceListening(false);
         setAiError(event.error === "not-allowed" ? "Microphone permission is blocked. Allow microphone access in browser settings." : "Wake word listening stopped: " + event.error + ". Tap Enable wake word to retry.");
@@ -746,10 +751,10 @@ export default function App() {
     };
     recognition.onend = () => {
       if (recognitionRef.current !== recognition) return;
-      if (wakeWordEnabled && document.visibilityState === "visible") {
+      if (wakeWordActiveRef.current && document.visibilityState === "visible") {
         window.setTimeout(() => {
           if (recognitionRef.current === recognition && document.visibilityState === "visible") {
-            try { recognition.start(); } catch { setWakeWordEnabled(false); setVoiceListening(false); setAiError("Wake word listener stopped. Tap Enable wake word to retry."); }
+            try { recognition.start(); } catch { wakeWordActiveRef.current = false; setWakeWordEnabled(false); setVoiceListening(false); setAiError("Wake word listener stopped. Tap Enable wake word to retry."); }
           }
         }, 500);
       } else { recognitionRef.current = null; setVoiceListening(false); }
@@ -757,6 +762,7 @@ export default function App() {
     recognitionRef.current = recognition;
     try { recognition.start(); } catch {
       recognitionRef.current = null;
+      wakeWordActiveRef.current = false;
       setWakeWordEnabled(false);
       setVoiceListening(false);
       setAiError("Wake word could not start. Check microphone permission.");
@@ -765,7 +771,7 @@ export default function App() {
 
   useEffect(() => {
     const onVisibilityChange = () => {
-      if (document.visibilityState !== "visible" && wakeWordEnabled) {
+      if (document.visibilityState !== "visible" && wakeWordActiveRef.current) {
         stopWakeWord();
         setAiError("Wake word paused because MIRROR X is no longer on screen. Enable it again when you return.");
       }
