@@ -30,6 +30,7 @@ type ChatAttachment = {
 type Message = {
   role: "user" | "twin";
   text: string;
+  createdAt?: string;
   attachments?: Array<Pick<ChatAttachment, "id" | "name" | "mimeType" | "size" | "previewUrl">>;
 };
 
@@ -157,7 +158,8 @@ function readChatHistory(): Message[] {
       typeof item.text === "string"
     ).slice(-100).map((item: any) => ({
       role: item.role,
-      text: item.text.slice(0, 12000)
+      text: item.text.slice(0, 12000),
+      ...(typeof item.createdAt === "string" && !Number.isNaN(Date.parse(item.createdAt)) ? { createdAt: item.createdAt } : {})
     }));
   } catch {
     return [];
@@ -281,9 +283,10 @@ export default function App() {
     // Save text only; temporary attachment preview URLs cannot survive a reload.
     const timer = window.setTimeout(() => {
       try {
-        const history = messages.slice(-100).map(({ role, text }) => ({
+        const history = messages.slice(-100).map(({ role, text, createdAt }) => ({
           role,
-          text: text.slice(0, 12000)
+          text: text.slice(0, 12000),
+          ...(createdAt ? { createdAt } : {})
         }));
         localStorage.setItem("mirror-x-chat-v1", JSON.stringify(history));
       } catch {
@@ -333,7 +336,7 @@ export default function App() {
 
     setTwins(prev => [...prev, twin]);
     setActiveTwin(twin.id);
-    setMessages([{ role: "twin", text: t.welcome }]);
+    setMessages([{ role: "twin", text: t.welcome, createdAt: new Date().toISOString() }]);
     setShowCreate(false);
     setTab("twin");
   }
@@ -492,10 +495,11 @@ export default function App() {
       id, name, mimeType, size, previewUrl
     }));
 
+    const messageTime = new Date().toISOString();
     setMessages(prev => [
       ...prev,
-      { role: "user", text: value, attachments: messageAttachments },
-      { role: "twin", text: "" }
+      { role: "user", text: value, attachments: messageAttachments, createdAt: messageTime },
+      { role: "twin", text: "", createdAt: messageTime }
     ]);
     setAiBusy(true);
 
@@ -1533,6 +1537,9 @@ export default function App() {
                           className={`message ${m.role}`}
                         >
                           <span>{m.role === "twin" ? "MX" : "YOU"}</span>
+                          {m.createdAt && !Number.isNaN(Date.parse(m.createdAt)) && (
+                            <small className="message-time">{new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small>
+                          )}
                           <p>
                             {m.text || (aiBusy ? "Thinking…" : "")}
                           </p>
