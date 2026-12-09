@@ -1718,3 +1718,12 @@ button:disabled {
 .app-launch-grid button{min-height:76px;border:1px solid var(--line);border-radius:13px;background:#171322;color:#e7dafa;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:11px}
 .app-launch-grid button:active{background:#493465}
 @media(max-width:480px){.app-control-card{padding:15px}.app-control-actions{display:grid;grid-template-columns:1fr}.app-control-actions .primary-btn,.app-control-actions .secondary-btn{width:100%}.app-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Full local backup and restore */
+.backup-card{margin:18px 0;border-radius:18px;padding:20px}
+.backup-card>label{display:block;color:#c0a5ec;font-size:10px;letter-spacing:1.4px;font-weight:700;margin-bottom:9px}
+.backup-card .api-key-actions{display:flex;gap:9px;flex-wrap:wrap;margin:13px 0}
+.backup-card .api-key-actions button{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.backup-card .ai-help{line-height:1.65}
+@media(max-width:480px){.backup-card{padding:15px}.backup-card .api-key-actions{display:grid;grid-template-columns:1fr}.backup-card .api-key-actions button{width:100%}}
