@@ -115,6 +115,7 @@ async function requestModel(
     );
   } catch (error) {
     window.clearTimeout(timeoutId);
+    externalSignal?.removeEventListener("abort", abortFromCaller);
     if (controller.signal.aborted) {
       return externalSignal?.aborted
         ? { answer: "", status: 499, message: "Voice request cancelled." }
