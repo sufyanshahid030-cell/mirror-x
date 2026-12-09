@@ -664,8 +664,8 @@ export default function App() {
       if (requestController.signal.aborted) return;
       setVoiceConversation(previous => [
         ...previous,
-        { role: "user", text: prompt },
-        { role: "model", text: reply }
+        { role: "user" as const, text: prompt },
+        { role: "model" as const, text: reply }
       ].slice(-8));
       if (speechBuffer.trim() && "speechSynthesis" in window) {
         speakVoiceReply(speechBuffer.trim(), true);
