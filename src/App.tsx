@@ -5,7 +5,7 @@ import {
   CircleHelp, Clock3, Copy, GitBranch, Globe2, Home,
   Languages, Code2, LockKeyhole, Menu, Plus, Settings2, Share2,
   Sparkles, Target, Trash2, UserRound, WandSparkles, X,
-  Paperclip, Camera, Mic, FileText, Image as ImageIcon
+  Paperclip, Camera, Mic, FileText, Image as ImageIcon, Download, Upload
 } from "lucide-react";
 import { askGemini, type GeminiAttachment, type GeminiHistory } from "./gemini";
 
@@ -201,6 +201,7 @@ export default function App() {
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceSpeaking, setVoiceSpeaking] = useState(false);
   const recognitionRef = useRef<any>(null);
+  const backupInputRef = useRef<HTMLInputElement>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [pendingFiles, setPendingFiles] = useState<ChatAttachment[]>([]);
@@ -695,6 +696,72 @@ export default function App() {
     setMemories(prev => [...prev, { id: makeId(), text: value, createdAt: new Date().toISOString() }].slice(-100));
     setMemoryDraft("");
     setToast("Memory saved on this device.");
+  }
+
+  function exportFullBackup() {
+    const data = {
+      name, goal, archetype, twins, activeTwin, milestones, lang,
+      memories, lifeTasks, lifeGoal, lifeNote, lifeHabits
+    };
+    const payload = JSON.stringify({
+      app: "MIRROR X",
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      data
+    }, null, 2);
+    const url = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "mirror-x-full-backup.json";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setToast("Full backup downloaded. Keep it somewhere safe.");
+  }
+
+  async function importFullBackup(file: File) {
+    if (file.size > 1024 * 1024) {
+      setToast("Backup file must be 1 MB or smaller.");
+      return;
+    }
+    try {
+      const backup = JSON.parse(await file.text());
+      const data = backup?.data;
+      if (backup?.app !== "MIRROR X" || backup?.schemaVersion !== 1 || !data || typeof data !== "object") {
+        throw new Error("This is not a supported MIRROR X backup.");
+      }
+      const validArray = (value: unknown) => Array.isArray(value);
+      if (
+        (data.name !== undefined && typeof data.name !== "string") ||
+        (data.goal !== undefined && typeof data.goal !== "string") ||
+        (data.archetype !== undefined && typeof data.archetype !== "string") ||
+        (data.lang !== undefined && !["en", "ur", "mix"].includes(data.lang)) ||
+        (data.twins !== undefined && !validArray(data.twins)) ||
+        (data.milestones !== undefined && !validArray(data.milestones)) ||
+        (data.memories !== undefined && !validArray(data.memories)) ||
+        (data.lifeTasks !== undefined && !validArray(data.lifeTasks)) ||
+        (data.lifeHabits !== undefined && (typeof data.lifeHabits !== "object" || data.lifeHabits === null || Array.isArray(data.lifeHabits)))
+      ) throw new Error("Backup data is incomplete or invalid.");
+
+      const confirmed = window.confirm("Restore this backup? Current MIRROR X local data will be replaced.");
+      if (!confirmed) return;
+
+      setName(typeof data.name === "string" ? data.name.slice(0, 100) : "");
+      setGoal(typeof data.goal === "string" ? data.goal.slice(0, 2000) : "");
+      setArchetype(typeof data.archetype === "string" ? data.archetype : "The Builder");
+      setTwins(Array.isArray(data.twins) ? data.twins.slice(0, 100) : []);
+      setActiveTwin(typeof data.activeTwin === "string" ? data.activeTwin : "");
+      setMilestones(Array.isArray(data.milestones) ? data.milestones.filter((x: unknown) => typeof x === "string").slice(0, 200) : []);
+      setLang(["en", "ur", "mix"].includes(data.lang) ? data.lang : "en");
+      setMemories(Array.isArray(data.memories) ? data.memories.filter((x: any) => x && typeof x.id === "string" && typeof x.text === "string").slice(-100) : []);
+      setLifeTasks(Array.isArray(data.lifeTasks) ? data.lifeTasks.filter((x: any) => x && typeof x.id === "string" && typeof x.title === "string" && typeof x.done === "boolean" && ["Low", "Medium", "High"].includes(x.priority)).slice(0, 200) : []);
+      setLifeGoal(typeof data.lifeGoal === "string" ? data.lifeGoal.slice(0, 500) : "");
+      setLifeNote(typeof data.lifeNote === "string" ? data.lifeNote.slice(0, 5000) : "");
+      setLifeHabits(data.lifeHabits && typeof data.lifeHabits === "object" && !Array.isArray(data.lifeHabits) ? data.lifeHabits : {});
+      setMessages([]);
+      setToast("Backup restored on this device.");
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : "Could not restore this backup.");
+    }
   }
 
   function exportMemories() {
@@ -1549,6 +1616,27 @@ export default function App() {
                   </div>
 
                   {aiError && <p className="ai-error">{aiError}</p>}
+                </div>
+
+                <div className="glass scenario-box backup-card">
+                  <label>FULL DATA BACKUP</label>
+                  <p className="ai-help">Export or restore your twin profile, milestones, memories, Life Manager tasks and preferences. Your Gemini API key and chat history are never included.</p>
+                  <div className="api-key-actions">
+                    <button className="primary-btn compact" onClick={exportFullBackup}><Download size={15} /> Export backup</button>
+                    <button className="secondary-btn" onClick={() => backupInputRef.current?.click()}><Upload size={15} /> Restore backup</button>
+                  </div>
+                  <input
+                    ref={backupInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    style={{ display: "none" }}
+                    onChange={e => {
+                      const file = e.target.files?.[0];
+                      if (file) void importFullBackup(file);
+                      e.currentTarget.value = "";
+                    }}
+                  />
+                  <p className="ai-help">Restore replaces the current local app data after confirmation. Keep backup files private; they may contain personal information.</p>
                 </div>
 
                 <div className="setting-row danger-row">
