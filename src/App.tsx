@@ -255,7 +255,8 @@ export default function App() {
     { id: "memory" as Tab, label: lang === "en" ? "Memory" : "Yaadein", icon: Brain },
     { id: "translate" as Tab, label: lang === "en" ? "Translate" : "Tarjuma", icon: Languages },
     { id: "coding" as Tab, label: lang === "en" ? "AI Coding" : "Code Assistant", icon: Code2 },
-    { id: "voice" as Tab, label: lang === "en" ? "Voice Chat" : "Voice Chat", icon: Mic },\n    { id: "apps" as Tab, label: lang === "en" ? "App Control" : "Apps Control", icon: Smartphone },
+    { id: "voice" as Tab, label: lang === "en" ? "Voice Chat" : "Voice Chat", icon: Mic },
+    { id: "apps" as Tab, label: lang === "en" ? "App Control" : "Apps Control", icon: Smartphone },
     { id: "settings" as Tab, label: t.settings, icon: Settings2 }
   ], [t]);
 
