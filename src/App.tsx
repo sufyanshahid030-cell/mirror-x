@@ -212,6 +212,7 @@ export default function App() {
   const [voiceSpeaking, setVoiceSpeaking] = useState(false);
   const [voicePaused, setVoicePaused] = useState(false);
   const recognitionRef = useRef<any>(null);
+  const voiceAbortRef = useRef<AbortController | null>(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatInput, setChatInput] = useState("");
@@ -614,7 +615,10 @@ export default function App() {
 
   async function answerVoice(text: string) {
     const prompt = text.trim();
-    if (!prompt || voiceBusy) return;
+    if (!prompt) return;
+    voiceAbortRef.current?.abort();
+    const requestController = new AbortController();
+    voiceAbortRef.current = requestController;
     if (!apiKey) {
       setAiError("Add your Gemini API key in Settings first.");
       setTab("settings");
@@ -626,6 +630,7 @@ export default function App() {
     setAiError("");
     window.speechSynthesis?.cancel?.();
     setVoiceSpeaking(false);
+    setVoicePaused(false);
     let speechBuffer = "";
     try {
       const reply = await askGemini({
@@ -636,7 +641,9 @@ export default function App() {
         memoryContext,
         prompt: "Reply naturally as a concise spoken conversation. Use short, natural sentences. Avoid markdown, lists and symbols that sound awkward when read aloud. User said: " + prompt,
         maxOutputTokens: 350,
+        signal: requestController.signal,
         onChunk: chunk => {
+          if (requestController.signal.aborted) return;
           setVoiceReply(previous => previous + chunk);
           speechBuffer += chunk;
 
@@ -657,13 +664,21 @@ export default function App() {
       }
       if (!("speechSynthesis" in window)) speakVoiceReply(reply);
     } catch (error) {
-      setAiError(error instanceof Error ? error.message : "Voice conversation failed.");
+      if (!(error instanceof Error && error.name === "AbortError")) {
+        setAiError(error instanceof Error ? error.message : "Voice conversation failed.");
+      }
     } finally {
-      setVoiceBusy(false);
+      if (voiceAbortRef.current === requestController) {
+        voiceAbortRef.current = null;
+        setVoiceBusy(false);
+      }
     }
   }
 
   function startVoiceListening() {
+    voiceAbortRef.current?.abort();
+    voiceAbortRef.current = null;
+    setVoiceBusy(false);
     stopVoiceSpeaking();
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
@@ -1646,7 +1661,7 @@ export default function App() {
                 <div className="voice-status">{voiceListening ? "LISTENING…" : voiceBusy ? "GEMINI IS THINKING…" : voiceSpeaking ? "SPEAKING…" : "READY WHEN YOU ARE"}</div>
                 <div className="voice-controls">
                   {!voiceListening ? (
-                    <button className="primary-btn" onClick={startVoiceListening} disabled={voiceBusy}><Mic size={17} /> Start talking</button>
+                    <button className="primary-btn" onClick={startVoiceListening}><Mic size={17} /> {voiceBusy ? "Interrupt & talk" : "Start talking"}</button>
                   ) : (
                     <button className="primary-btn" onClick={stopVoiceListening}><X size={17} /> Stop listening</button>
                   )}
