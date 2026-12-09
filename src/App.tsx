@@ -423,6 +423,28 @@ export default function App() {
     });
   }
 
+  function exportChatHistory() {
+    if (!messages.length) return;
+    const lines = messages.map(message => {
+      const speaker = message.role === "user" ? "YOU" : "MIRROR X";
+      const attachmentNames = message.attachments?.length
+        ? "\\nAttachments: " + message.attachments.map(file => file.name).join(", ")
+        : "";
+      return `[${speaker}]\\n${message.text || "(No text)"}${attachmentNames}`;
+    });
+    const content = "MIRROR X CHAT EXPORT\\nExported: " + new Date().toLocaleString() + "\\n\\n" + lines.join("\\n\\n--------------------\\n\\n");
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "mirror-x-chat-" + new Date().toISOString().slice(0, 10) + ".txt";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setToast("Chat export downloaded. Keep the file private.");
+  }
+
   function clearChatHistory() {
     if (!messages.length) return;
     const confirmed = window.confirm("Clear all saved MIRROR X conversation messages from this device?");
@@ -1466,6 +1488,15 @@ export default function App() {
                         <b>MIRROR CONVERSATION</b>
                         <small>Reflect · Explore · Grow</small>
                       </div>
+                      <button
+                        className="secondary-btn compact"
+                        onClick={exportChatHistory}
+                        disabled={messages.length === 0}
+                        title="Export conversation as a text file"
+                        aria-label="Export conversation"
+                      >
+                        <Download size={15} />
+                      </button>
                       <button
                         className="secondary-btn compact"
                         onClick={clearChatHistory}
