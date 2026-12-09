@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "354874031226-vlqctt45qgo8ij6o1ub7u2hu67el1v6v.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mirrorx.app",
+            "certificate_hash": "b6cc59cb029837a432d27a865b391d7a3c8c3c4c"
+          }
+        },
+        {
           "client_id": "354874031226-1i1pb86pgu41p7s0d8uu7fbolpl3tt7i.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -28,7 +36,7 @@
           "other_platform_oauth_client": [
             {
               "client_id": "354874031226-1i1pb86pgu41p7s0d8uu7fbolpl3tt7i.apps.googleusercontent.com",
-            "client_type": 3
+              "client_type": 3
             }
           ]
         }
