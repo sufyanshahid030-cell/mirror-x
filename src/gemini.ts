@@ -38,6 +38,7 @@ type GeminiArgs = {
   history?: GeminiHistory[];
   attachments?: GeminiAttachment[];
   memoryContext?: string;
+  maxOutputTokens?: number;
   onChunk?: (chunk: string) => void;
 };
 
@@ -73,7 +74,8 @@ async function requestModel(
     role: "user" | "model";
     parts: Array<{ text?: string; inline_data?: { mime_type: string; data: string } }>;
   }>,
-  onChunk?: (chunk: string) => void
+  onChunk?: (chunk: string) => void,
+  maxOutputTokens = 512
 ): Promise<ModelResult> {
   const isLite = model === "gemini-3.5-flash-lite";
 
@@ -91,7 +93,7 @@ async function requestModel(
         },
         contents,
         generationConfig: {
-          maxOutputTokens: 512,
+          maxOutputTokens,
           thinkingConfig: {
             thinkingLevel: isLite ? "minimal" : "low"
           }
@@ -215,6 +217,7 @@ export async function askGemini({
   history = [],
   attachments = [],
   memoryContext = "",
+  maxOutputTokens = 512,
   onChunk
 }: GeminiArgs): Promise<string> {
   if (!apiKey.trim()) {
@@ -289,7 +292,8 @@ export async function askGemini({
         currentModel.id,
         system,
         contents,
-        onChunk
+        onChunk,
+        maxOutputTokens
       );
     } catch (error) {
       throw new Error(
