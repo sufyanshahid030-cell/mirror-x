@@ -3,9 +3,10 @@ import {
   Activity, ArrowRight, Atom, Brain, Check, ChevronRight,
   CircleHelp, Clock3, Copy, GitBranch, Globe2, Home,
   Languages, LockKeyhole, Menu, Plus, Settings2, Share2,
-  Sparkles, Target, Trash2, UserRound, WandSparkles, X
+  Sparkles, Target, Trash2, UserRound, WandSparkles, X,
+  Paperclip, Camera, Mic, FileText, Image as ImageIcon
 } from "lucide-react";
-import { askGemini, type GeminiHistory } from "./gemini";
+import { askGemini, type GeminiAttachment, type GeminiHistory } from "./gemini";
 
 type Twin = {
   id: string;
@@ -15,9 +16,19 @@ type Twin = {
   createdAt: string;
 };
 
+type ChatAttachment = {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  previewUrl: string;
+  file: File;
+};
+
 type Message = {
   role: "user" | "twin";
   text: string;
+  attachments?: Array<Pick<ChatAttachment, "id" | "name" | "mimeType" | "size" | "previewUrl">>;
 };
 
 type Language = "en" | "ur" | "mix";
@@ -161,6 +172,7 @@ export default function App() {
   );
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatInput, setChatInput] = useState("");
+  const [pendingFiles, setPendingFiles] = useState<ChatAttachment[]>([]);
   const [toast, setToast] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [apiKey, setApiKey] = useState(
@@ -249,10 +261,71 @@ export default function App() {
     });
   }
 
+  const allowedAttachmentTypes = [
+    "image/jpeg", "image/png", "image/webp",
+    "video/mp4", "video/mpeg", "video/quicktime", "video/webm",
+    "audio/mpeg", "audio/mp3", "audio/wav", "audio/mp4", "audio/aac",
+    "application/pdf", "text/plain"
+  ];
+
+  function addFiles(fileList: FileList | null) {
+    if (!fileList) return;
+    const incoming = Array.from(fileList);
+    let accepted: ChatAttachment[] = [];
+    let totalBytes = pendingFiles.reduce((sum, item) => sum + item.size, 0);
+
+    for (const file of incoming) {
+      if (!allowedAttachmentTypes.includes(file.type)) {
+        setAiError(`Unsupported file type: ${file.name}. Use images, PDF, TXT, audio or video.`);
+        continue;
+      }
+      if (file.size > 20 * 1024 * 1024 || totalBytes + file.size > 20 * 1024 * 1024) {
+        setAiError("Attachments must total 20 MB or less per message.");
+        continue;
+      }
+      totalBytes += file.size;
+      accepted.push({
+        id: makeId(),
+        name: file.name,
+        mimeType: file.type,
+        size: file.size,
+        previewUrl: URL.createObjectURL(file),
+        file
+      });
+    }
+
+    if (accepted.length) {
+      setAiError("");
+      setPendingFiles(prev => [...prev, ...accepted]);
+    }
+  }
+
+  function removePendingFile(id: string) {
+    setPendingFiles(prev => {
+      const item = prev.find(file => file.id === id);
+      if (item) URL.revokeObjectURL(item.previewUrl);
+      return prev.filter(file => file.id !== id);
+    });
+  }
+
+  function fileAsBase64(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+      reader.onload = () => {
+        const result = String(reader.result || "");
+        const comma = result.indexOf(",");
+        if (comma < 0) reject(new Error(`Could not encode ${file.name}.`));
+        else resolve(result.slice(comma + 1));
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   async function sendMessage() {
     const value = chatInput.trim();
-
-    if (!value || aiBusy) return;
+    const selectedFiles = [...pendingFiles];
+    if ((!value && !selectedFiles.length) || aiBusy) return;
 
     if (!apiKey) {
       setAiError("Add your Gemini API key in Settings first.");
@@ -260,8 +333,10 @@ export default function App() {
       return;
     }
 
+    const prompt = value || "Please inspect and explain the attached file(s).";
     setAiError("");
     setChatInput("");
+    setPendingFiles([]);
 
     const history: GeminiHistory[] = messages
       .slice(-8)
@@ -271,41 +346,47 @@ export default function App() {
         text: message.text
       }));
 
+    const messageAttachments = selectedFiles.map(({ id, name, mimeType, size, previewUrl }) => ({
+      id, name, mimeType, size, previewUrl
+    }));
+
     setMessages(prev => [
       ...prev,
-      { role: "user", text: value },
+      { role: "user", text: value, attachments: messageAttachments },
       { role: "twin", text: "" }
     ]);
-
     setAiBusy(true);
 
     try {
+      const geminiAttachments: GeminiAttachment[] = await Promise.all(
+        selectedFiles.map(async item => ({
+          mimeType: item.mimeType,
+          data: await fileAsBase64(item.file),
+          displayName: item.name
+        }))
+      );
+
       await askGemini({
         apiKey,
-        prompt: value,
+        prompt,
         lang,
         twin: current,
         history,
+        attachments: geminiAttachments,
         onChunk: updateStreamingMessage
       });
     } catch (error) {
       setAiError(
-        error instanceof Error
-          ? error.message
-          : "Gemini request failed."
+        error instanceof Error ? error.message : "Gemini request failed."
       );
-
       setMessages(prev => {
         const next = [...prev];
         const last = next[next.length - 1];
-
-        if (last?.role === "twin" && !last.text) {
-          next.pop();
-        }
-
+        if (last?.role === "twin" && !last.text) next.pop();
         return next;
       });
     } finally {
+      selectedFiles.forEach(item => URL.revokeObjectURL(item.previewUrl));
       setAiBusy(false);
     }
   }
@@ -655,9 +736,47 @@ export default function App() {
                           <p>
                             {m.text || (aiBusy ? "Thinking…" : "")}
                           </p>
+                          {m.attachments?.length ? (
+                            <div className="message-attachments">
+                              {m.attachments.map(file => (
+                                <div className="message-attachment" key={file.id}>
+                                  {file.mimeType.startsWith("image/") ? (
+                                    <img src={file.previewUrl} alt={file.name} />
+                                  ) : (
+                                    <span className="attachment-file-icon">
+                                      {file.mimeType.startsWith("video/") ? <Camera size={18} /> :
+                                        file.mimeType.startsWith("audio/") ? <Mic size={18} /> : <FileText size={18} />}
+                                    </span>
+                                  )}
+                                  <small>{file.name}</small>
+                                </div>
+                              ))}
+                            </div>
+                          ) : null}
                         </div>
                       ))}
                     </div>
+
+                    {pendingFiles.length > 0 && (
+                      <div className="pending-attachments">
+                        {pendingFiles.map(file => (
+                          <div className="pending-attachment" key={file.id}>
+                            {file.mimeType.startsWith("image/") ? (
+                              <img src={file.previewUrl} alt={file.name} />
+                            ) : (
+                              <span className="attachment-file-icon">
+                                {file.mimeType.startsWith("video/") ? <Camera size={18} /> :
+                                  file.mimeType.startsWith("audio/") ? <Mic size={18} /> : <FileText size={18} />}
+                              </span>
+                            )}
+                            <small>{file.name}</small>
+                            <button type="button" onClick={() => removePendingFile(file.id)} aria-label={`Remove ${file.name}`}>
+                              <X size={14} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
                     <form
                       className="chat-compose"
@@ -666,17 +785,54 @@ export default function App() {
                         sendMessage();
                       }}
                     >
+                      <label className="attach-btn" title="Attach image, video, PDF, text or audio">
+                        <Paperclip size={18} />
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,video/mp4,video/mpeg,video/quicktime,video/webm,audio/mpeg,audio/mp3,audio/wav,audio/mp4,audio/aac,application/pdf,text/plain"
+                          multiple
+                          disabled={aiBusy}
+                          onChange={e => {
+                            addFiles(e.target.files);
+                            e.currentTarget.value = "";
+                          }}
+                        />
+                      </label>
+                      <label className="attach-btn" title="Take a photo">
+                        <Camera size={18} />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          disabled={aiBusy}
+                          onChange={e => {
+                            addFiles(e.target.files);
+                            e.currentTarget.value = "";
+                          }}
+                        />
+                      </label>
+                      <label className="attach-btn" title="Choose an audio recording">
+                        <Mic size={18} />
+                        <input
+                          type="file"
+                          accept="audio/*"
+                          disabled={aiBusy}
+                          onChange={e => {
+                            addFiles(e.target.files);
+                            e.currentTarget.value = "";
+                          }}
+                        />
+                      </label>
                       <input
                         value={chatInput}
                         onChange={e => setChatInput(e.target.value)}
                         placeholder={t.placeholder}
                         disabled={aiBusy}
                       />
-
                       <button
                         className="send-btn"
                         type="submit"
-                        disabled={aiBusy || !chatInput.trim()}
+                        disabled={aiBusy || (!chatInput.trim() && !pendingFiles.length)}
                         aria-label={t.send}
                       >
                         <ArrowRight size={18} />
