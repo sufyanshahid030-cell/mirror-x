@@ -1571,3 +1571,9 @@ button:disabled {
 .translator-count{display:block;text-align:right;color:#968ba7;font-size:10px;margin-top:-9px;margin-bottom:10px}
 .translator-result>p{overflow-wrap:anywhere}
 .translator-result .secondary-btn{width:auto;margin-top:8px}
+
+
+/* AI coding workspace */
+.coding-box{display:flex;flex-direction:column;gap:9px}
+.coding-result pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#e9ddff;background:#09081288;border:1px solid var(--line);border-radius:12px;padding:14px;max-height:560px;overflow:auto}
+.coding-result .secondary-btn{width:auto;margin-top:8px}
