@@ -19,6 +19,23 @@ export default function AuthGate({ children }: Props) {
   const [error, setError] = useState("");
 
   useEffect(() => onAuthStateChanged(auth, next => {
+    // Keep the local MIRROR X profile name aligned with the signed-in Google account.
+    if (next?.displayName) {
+      try {
+        const key = "mirror-x-v1";
+        const saved = JSON.parse(localStorage.getItem(key) || "{}");
+        saved.name = next.displayName;
+        if (Array.isArray(saved.twins)) {
+          saved.twins = saved.twins.map((twin: { id?: string; name?: string }) => ({
+            ...twin,
+            name: twin.id === saved.activeTwin ? next.displayName : twin.name
+          }));
+        }
+        localStorage.setItem(key, JSON.stringify(saved));
+      } catch {
+        // Sign-in still works if local profile storage is unavailable.
+      }
+    }
     setUser(next);
     setChecking(false);
   }), []);
