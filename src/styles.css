@@ -1763,3 +1763,47 @@ body {
     animation: none !important;
   }
 }
+
+
+/* Visible continuous background motion on desktop and mobile. */
+.ambient {
+  position: fixed !important;
+  display: block !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+  filter: blur(42px) !important;
+  opacity: .34 !important;
+  will-change: transform;
+}
+.ambient-one {
+  width: min(68vw, 440px) !important;
+  height: min(68vw, 440px) !important;
+  top: 8% !important;
+  right: -12% !important;
+  background: radial-gradient(circle, rgba(153,91,255,.9) 0%, rgba(110,64,210,.45) 42%, transparent 72%) !important;
+  animation: mirrorXOrbOne 13s ease-in-out infinite alternate !important;
+}
+.ambient-two {
+  width: min(62vw, 400px) !important;
+  height: min(62vw, 400px) !important;
+  bottom: -8% !important;
+  left: -12% !important;
+  background: radial-gradient(circle, rgba(57,125,255,.82) 0%, rgba(71,83,190,.4) 45%, transparent 72%) !important;
+  animation: mirrorXOrbTwo 16s ease-in-out infinite alternate !important;
+}
+@keyframes mirrorXOrbOne {
+  0% { transform: translate3d(0, 0, 0) scale(.82); }
+  50% { transform: translate3d(-11vw, 12vh, 0) scale(1.12); }
+  100% { transform: translate3d(-4vw, -7vh, 0) scale(.94); }
+}
+@keyframes mirrorXOrbTwo {
+  0% { transform: translate3d(0, 0, 0) scale(1.08); }
+  50% { transform: translate3d(12vw, -10vh, 0) scale(.82); }
+  100% { transform: translate3d(5vw, 8vh, 0) scale(1.12); }
+}
+/* Keep ambient animation running even when the device requests reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .ambient-one { animation: mirrorXOrbOne 13s ease-in-out infinite alternate !important; }
+  .ambient-two { animation: mirrorXOrbTwo 16s ease-in-out infinite alternate !important; }
+  body { animation: none !important; }
+}
