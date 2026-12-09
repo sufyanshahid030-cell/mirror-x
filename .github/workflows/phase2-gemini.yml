@@ -23,7 +23,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: Checkout MIRROR X
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node
@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Create Gemini AI service
+      - name: Create Gemini service
         run: |
           cat > src/gemini.ts <<'EOF'
           export type GeminiHistory = {
@@ -59,18 +59,18 @@ jobs:
             history = []
           }: GeminiArgs): Promise<string> {
             if (!apiKey.trim()) {
-              throw new Error("Add your Gemini API key in Settings first.");
+              throw new Error("Add your Gemini API key in Settings.");
             }
 
             const language = lang === "ur"
-              ? "Roman Urdu only, using natural conversational wording."
+              ? "Roman Urdu only."
               : "English.";
 
             const system = [
               "You are MIRROR X, a thoughtful personal AI companion.",
-              "Be helpful, warm, clear, honest and practical.",
+              "Be helpful, warm, honest and practical.",
               "Never claim to predict the user's actual future.",
-              "Do not invent personal facts about the user.",
+              "Do not invent personal facts.",
               `Reply in ${language}`,
               `Twin name: ${twin?.name || "Not provided"}.`,
               `Twin style: ${twin?.archetype || "The Explorer"}.`,
@@ -113,14 +113,12 @@ jobs:
             const data = await response.json();
 
             if (!response.ok) {
-              const message = data?.error?.message || "Gemini request failed.";
               if (response.status === 429) {
-                throw new Error("Free quota or rate limit reached. Try again later. Do not upgrade billing.");
+                throw new Error("Free quota reached. Please try again later.");
               }
-              if (response.status === 400 || response.status === 403) {
-                throw new Error("API key or model access problem. Check your Gemini API key and free-tier access.");
-              }
-              throw new Error(message);
+              throw new Error(
+                data?.error?.message || "Gemini request failed."
+              );
             }
 
             const answer = data?.candidates?.[0]?.content?.parts
@@ -129,53 +127,64 @@ jobs:
               .trim();
 
             if (!answer) {
-              throw new Error("Gemini returned an empty answer. Please try again.");
+              throw new Error("Gemini returned an empty answer.");
             }
 
             return answer;
           }
           EOF
 
-      - name: Connect Gemini to MIRROR X
+      - name: Connect Gemini to App
         run: |
           python - <<'PY'
           from pathlib import Path
-          import re
 
           path = Path("src/App.tsx")
           s = path.read_text()
 
-          s = s.replace(
-              'Trash2, UserRound, WandSparkles, X',
-              'Trash2, UserRound, WandSparkles, X, Eye, EyeOff, KeyRound'
-          )
+          def replace_once(old, new, label):
+              global s
+              if old not in s:
+                  raise SystemExit("Missing expected source section: " + label)
+              s = s.replace(old, new, 1)
 
-          marker = '} from "lucide-react";'
           if 'from "./gemini"' not in s:
-              s = s.replace(
-                  marker,
-                  marker + '\nimport { askGemini } from "./gemini";',
-                  1
+              replace_once(
+                  '} from "lucide-react";',
+                  '} from "lucide-react";\nimport { askGemini } from "./gemini";',
+                  "lucide import"
               )
 
-          state_marker = '  const [mobileMenu, setMobileMenu] = useState(false);'
-          state_add = '''
+          if "EyeOff, KeyRound" not in s:
+              replace_once(
+                  'Trash2, UserRound, WandSparkles, X',
+                  'Trash2, UserRound, WandSparkles, X, Eye, EyeOff, KeyRound',
+                  "icon imports"
+              )
+
+          if 'mirror-x-gemini-key' not in s:
+              replace_once(
+                  '  const [mobileMenu, setMobileMenu] = useState(false);',
+                  '''  const [mobileMenu, setMobileMenu] = useState(false);
             const [apiKey, setApiKey] = useState(() => sessionStorage.getItem("mirror-x-gemini-key") || "");
             const [keyDraft, setKeyDraft] = useState(() => sessionStorage.getItem("mirror-x-gemini-key") || "");
             const [showKey, setShowKey] = useState(false);
             const [aiBusy, setAiBusy] = useState(false);
-            const [aiError, setAiError] = useState("");
-          '''
-          if 'mirror-x-gemini-key' not in s:
-              assert state_marker in s
-              s = s.replace(state_marker, state_marker + state_add, 1)
+            const [aiError, setAiError] = useState("");''',
+                  "AI state"
+              )
 
-          send_pattern = r'  function sendMessage\(\) \{[\s\S]*?\n  function exploreScenario\(\) \{'
-          send_replacement = '''  async function sendMessage() {
+          start = s.find("  function sendMessage() {")
+          end = s.find("  function exploreScenario() {", start)
+          if start < 0 or end < 0:
+              raise SystemExit("Could not locate sendMessage and exploreScenario.")
+
+          send_code = '''  async function sendMessage() {
             const value = chatInput.trim();
             if (!value || aiBusy) return;
+
             if (!apiKey) {
-              setAiError("Add your Gemini API key in Settings to use live AI.");
+              setAiError("Add your Gemini API key in Settings first.");
               setTab("settings");
               return;
             }
@@ -203,16 +212,19 @@ jobs:
               setAiBusy(false);
             }
           }
+'''
+          s = s[:start] + send_code + s[end:]
 
-          async function exploreScenario() {'''
-          s, count = re.subn(send_pattern, send_replacement, s, count=1)
-          assert count == 1, "Could not patch sendMessage"
+          start = s.find("  function exploreScenario() {")
+          end = s.find("  function addMilestone() {", start)
+          if start < 0 or end < 0:
+              raise SystemExit("Could not locate exploreScenario and addMilestone.")
 
-          scenario_pattern = r'  async function exploreScenario\(\) \{[\s\S]*?\n  function addMilestone\(\) \{'
-          scenario_replacement = '''  async function exploreScenario() {
+          scenario_code = '''  async function exploreScenario() {
             if (!scenario.trim() || aiBusy) return;
+
             if (!apiKey) {
-              setAiError("Add your Gemini API key in Settings to use live AI.");
+              setAiError("Add your Gemini API key in Settings first.");
               setTab("settings");
               return;
             }
@@ -227,7 +239,7 @@ jobs:
                 lang,
                 twin: current,
                 prompt:
-                  "Explore this what-if scenario thoughtfully. Explain possible benefits, risks, uncertainties, and one small low-risk experiment. Do not present it as a prediction. Scenario: " + scenario
+                  "Explore this what-if scenario. Explain possible benefits, risks, uncertainties and one small low-risk experiment. Do not present it as a prediction. Scenario: " + scenario
               });
               setScenarioResult(reply);
             } catch (error) {
@@ -246,7 +258,7 @@ jobs:
             sessionStorage.setItem("mirror-x-gemini-key", value);
             setApiKey(value);
             setAiError("");
-            setToast("Gemini key saved for this browser tab.");
+            setToast("Gemini key saved in this browser tab.");
           }
 
           function clearApiKey() {
@@ -255,33 +267,37 @@ jobs:
             setKeyDraft("");
             setShowKey(false);
             setAiError("");
-            setToast("Gemini key removed from this tab.");
+            setToast("Gemini key removed.");
           }
 
-          function addMilestone() {'''
-          s, count = re.subn(scenario_pattern, scenario_replacement, s, count=1)
-          assert count == 1, "Could not patch exploreScenario"
+'''
+          s = s[:start] + scenario_code + s[end:]
 
-          s = s.replace(
+          replace_once(
               '<small className="demo-note">Prototype reflection · no live AI connection</small>',
-              '<small className="demo-note">{apiKey ? "Gemini 2.5 Flash · Free-tier limits apply" : "Add your Gemini API key in Settings to enable live AI."}</small>{aiBusy && <small className="demo-note">MIRROR X is thinking…</small>}{aiError && <p className="ai-error">{aiError}</p>}'
+              '''<small className="demo-note">{apiKey ? "Gemini 2.5 Flash · Free-tier limits apply" : "Add your Gemini API key in Settings to enable AI."}</small>
+                  {aiBusy && <small className="demo-note">MIRROR X is thinking…</small>}
+                  {aiError && <p className="ai-error">{aiError}</p>}''',
+              "chat status"
           )
 
-          s = s.replace(
+          replace_once(
               '<button className="send-btn" type="submit" aria-label={t.send}>',
-              '<button className="send-btn" type="submit" disabled={aiBusy} aria-label={t.send}>'
+              '<button className="send-btn" type="submit" disabled={aiBusy} aria-label={t.send}>',
+              "chat submit button"
           )
 
-          s = s.replace(
+          replace_once(
               '<button className="primary-btn" onClick={exploreScenario} disabled={!scenario.trim()}>',
-              '<button className="primary-btn" onClick={exploreScenario} disabled={!scenario.trim() || aiBusy}>'
+              '<button className="primary-btn" onClick={exploreScenario} disabled={!scenario.trim() || aiBusy}>',
+              "scenario button"
           )
 
           settings_marker = '            <p className="footnote">MIRROR X prototype · v0.1 · No account required</p>'
           settings_panel = '''
               <div className="glass scenario-box ai-key-card">
                 <label>GEMINI API KEY</label>
-                <p className="ai-help">Use your own Google AI Studio key. It is kept in this browser tab only and is not saved to GitHub or MIRROR X servers.</p>
+                <p className="ai-help">Use your own Google AI Studio key. It is stored in this browser tab only, not in GitHub or MIRROR X servers.</p>
                 <input
                   className="api-key-input"
                   type={showKey ? "text" : "password"}
@@ -299,19 +315,19 @@ jobs:
                   </button>
                   <button className="danger-btn" onClick={clearApiKey}>Remove</button>
                 </div>
-                <p className="ai-help">Browser-based API keys can be inspected by someone with access to this browser. Use a dedicated key restricted to Gemini API and your website. Never share it.</p>
+                <p className="ai-help">Browser API keys can be inspected by someone with access to this browser. Use a dedicated key restricted to Gemini API. Never share it.</p>
                 <div className="disclaimer"><KeyRound size={14}/>{apiKey ? "Key active in this tab" : "No AI key connected"}</div>
               </div>
           '''
-          if 'GEMINI API KEY' not in s:
-              assert settings_marker in s
-              s = s.replace(settings_marker, settings_panel + '\n' + settings_marker, 1)
+
+          if "GEMINI API KEY" not in s:
+              replace_once(settings_marker, settings_panel + "\n" + settings_marker, "settings insertion")
 
           path.write_text(s)
-          print("Gemini integration patch applied.")
+          print("MIRROR X Gemini integration applied.")
           PY
 
-      - name: Add AI settings styles
+      - name: Add AI styles
         run: |
           cat >> src/styles.css <<'EOF'
 
@@ -353,27 +369,27 @@ jobs:
           .send-btn:disabled { opacity: .5; cursor: wait; }
           EOF
 
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build website
+        run: npm run build
+
       - name: Commit Phase 2 source
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add src/App.tsx src/gemini.ts src/styles.css
           if ! git diff --cached --quiet; then
-            git commit -m "Add personal Gemini AI connection"
+            git commit -m "Add personal Gemini AI integration"
             git push
           fi
-
-      - name: Install dependencies
-        run: npm install
-
-      - name: Build MIRROR X
-        run: npm run build
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
 
-      - name: Deploy MIRROR X Phase 2
+      - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
