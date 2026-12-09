@@ -32,7 +32,8 @@ type Message = {
 };
 
 type Language = "en" | "ur" | "mix";
-type Tab = "home" | "twin" | "scenarios" | "timeline" | "settings";
+type MemoryItem = { id: string; text: string; createdAt: string };
+type Tab = "home" | "twin" | "scenarios" | "timeline" | "memory" | "settings";
 
 const STORE = "mirror-x-v1";
 
@@ -170,6 +171,8 @@ export default function App() {
   const [milestones, setMilestones] = useState<string[]>(
     stored.milestones || []
   );
+  const [memories, setMemories] = useState<MemoryItem[]>(stored.memories || []);
+  const [memoryDraft, setMemoryDraft] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [pendingFiles, setPendingFiles] = useState<ChatAttachment[]>([]);
@@ -198,13 +201,14 @@ export default function App() {
       archetype,
       twins,
       activeTwin,
-      milestones
+      milestones,
+      memories
     };
 
     localStorage.setItem(STORE, JSON.stringify(next));
     setStored(next);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang, name, goal, archetype, twins, activeTwin, milestones]);
+  }, [lang, name, goal, archetype, twins, activeTwin, milestones, memories]);
 
   useEffect(() => {
     if (!toast) return;
@@ -217,6 +221,7 @@ export default function App() {
     { id: "twin" as Tab, label: t.twin, icon: UserRound },
     { id: "scenarios" as Tab, label: t.scenarios, icon: GitBranch },
     { id: "timeline" as Tab, label: t.timeline, icon: Clock3 },
+    { id: "memory" as Tab, label: lang === "en" ? "Memory" : "Yaadein", icon: Brain },
     { id: "settings" as Tab, label: t.settings, icon: Settings2 }
   ], [t]);
 
@@ -373,6 +378,7 @@ export default function App() {
         twin: current,
         history,
         attachments: geminiAttachments,
+        memoryContext,
         onChunk: updateStreamingMessage
       });
     } catch (error) {
@@ -409,6 +415,7 @@ export default function App() {
         apiKey,
         lang,
         twin: current,
+        memoryContext,
         prompt:
           "Explore this what-if scenario. Explain possible benefits, risks, uncertainties, and one small low-risk experiment. Never present it as a prediction. Scenario: " +
           scenario
@@ -455,6 +462,30 @@ export default function App() {
     setMilestone("");
   }
 
+  function addMemory() {
+    const value = memoryDraft.trim();
+    if (!value) return;
+    if (value.length > 500) {
+      setToast("Memory must be 500 characters or less.");
+      return;
+    }
+    setMemories(prev => [...prev, { id: makeId(), text: value, createdAt: new Date().toISOString() }].slice(-100));
+    setMemoryDraft("");
+    setToast("Memory saved on this device.");
+  }
+
+  function exportMemories() {
+    const payload = JSON.stringify({ app: "MIRROR X", exportedAt: new Date().toISOString(), memories }, null, 2);
+    const url = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "mirror-x-memory-backup.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const memoryContext = memories.slice(-20).map(item => "- " + item.text).join("\n");
+
   async function shareCard() {
     const text =
       `My MIRROR X twin: ${current?.archetype || archetype}\n` +
@@ -487,6 +518,7 @@ export default function App() {
     setTwins([]);
     setActiveTwin("");
     setMilestones([]);
+    setMemories([]);
     setMessages([]);
     setName("");
     setGoal("");
@@ -974,6 +1006,40 @@ export default function App() {
                   ))
                 )}
               </div>
+            </section>
+          )}
+
+          {tab === "memory" && (
+            <section className="page-enter narrow-page">
+              <div className="eyebrow"><Brain size={14} /> YOUR PRIVATE CONTEXT</div>
+              <h1>Long-term<br /><em>memory.</em></h1>
+              <p className="lead">Save useful details yourself. MIRROR X keeps them on this device and uses them to make future Gemini replies more relevant.</p>
+              <div className="glass memory-editor">
+                <label htmlFor="memory-note">ADD A MEMORY</label>
+                <textarea id="memory-note" rows={3} maxLength={500} value={memoryDraft} onChange={e => setMemoryDraft(e.target.value)} placeholder="Example: I prefer short replies in Roman Urdu." />
+                <div className="memory-editor-footer">
+                  <small>{memoryDraft.length}/500 · Only save what you choose.</small>
+                  <button className="primary-btn compact" onClick={addMemory} disabled={!memoryDraft.trim()}><Plus size={16} /> Save memory</button>
+                </div>
+              </div>
+              <div className="memory-list-head">
+                <div><span className="eyebrow">SAVED ON THIS DEVICE</span><h2>{memories.length} memories</h2></div>
+                <button className="secondary-btn memory-export" onClick={exportMemories} disabled={!memories.length}><Share2 size={15} /> Export backup</button>
+              </div>
+              {memories.length === 0 ? (
+                <div className="empty-line">No memories saved yet. Add one above whenever you want MIRROR X to remember something.</div>
+              ) : (
+                <div className="memory-list">
+                  {memories.slice().reverse().map(item => (
+                    <article className="memory-item glass" key={item.id}>
+                      <div className="memory-item-icon"><Brain size={16} /></div>
+                      <p>{item.text}</p>
+                      <button className="delete-btn" onClick={() => setMemories(prev => prev.filter(memory => memory.id !== item.id))} aria-label="Delete memory" title="Delete memory"><Trash2 size={15} /></button>
+                    </article>
+                  ))}
+                </div>
+              )}
+              <p className="footnote">Memory is optional. Saved notes are included only when you send a Gemini request. You can delete any note or clear all app data in Settings.</p>
             </section>
           )}
 
