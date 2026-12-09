@@ -2242,7 +2242,7 @@ export default function App() {
               </div>
 
               <p className="footnote">
-                MIRROR X prototype · v0.2 · No account required
+                MIRROR X · v0.3 · Google sign-in required; personal app data stays on this device.
               </p>
             </section>
           )}
