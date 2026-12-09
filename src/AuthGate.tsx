@@ -1,7 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  FacebookAuthProvider,
-  GithubAuthProvider,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
@@ -9,7 +7,7 @@ import {
   type User
 } from "firebase/auth";
 import { auth } from "./firebase";
-import { ArrowRight, Facebook, Github, Instagram, LogOut, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, LogOut, ShieldCheck, Sparkles } from "lucide-react";
 import "./auth.css";
 
 type Props = { children: ReactNode };
@@ -25,18 +23,12 @@ export default function AuthGate({ children }: Props) {
     setChecking(false);
   }), []);
 
-  async function login(providerName: "google" | "facebook" | "github") {
-    setBusy(providerName);
+  async function login() {
+    setBusy("google");
     setError("");
     try {
-      const provider = providerName === "google"
-        ? new GoogleAuthProvider()
-        : providerName === "facebook"
-          ? new FacebookAuthProvider()
-          : new GithubAuthProvider();
-      if (providerName === "google") provider.setCustomParameters({ prompt: "select_account" });
-      if (providerName === "facebook") provider.addScope("email");
-      if (providerName === "github") provider.addScope("user:email");
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
       await signInWithPopup(auth, provider);
     } catch (cause) {
       const code = (cause as { code?: string })?.code || "";
@@ -77,22 +69,13 @@ export default function AuthGate({ children }: Props) {
         <h1>Meet the other<br /><em>version of you.</em></h1>
         <p className="mx-auth-copy">Sign in to enter MIRROR X. Your existing twin data remains stored on this device.</p>
         <div className="mx-auth-actions">
-          <button className="mx-login-btn mx-google" onClick={() => void login("google")} disabled={!!busy}>
+          <button className="mx-login-btn mx-google" onClick={() => void login()} disabled={!!busy}>
             <span className="mx-google-g">G</span>{busy === "google" ? "Connecting…" : "Continue with Google"}<ArrowRight size={17} />
-          </button>
-          <button className="mx-login-btn" onClick={() => void login("facebook")} disabled={!!busy}>
-            <Facebook size={18} />{busy === "facebook" ? "Connecting…" : "Continue with Facebook"}<ArrowRight size={17} />
-          </button>
-          <button className="mx-login-btn" onClick={() => void login("github")} disabled={!!busy}>
-            <Github size={18} />{busy === "github" ? "Connecting…" : "Continue with GitHub"}<ArrowRight size={17} />
-          </button>
-          <button className="mx-login-btn mx-disabled" disabled title="Instagram sign-in is not supported by Firebase Authentication as a built-in provider">
-            <Instagram size={18} />Instagram login <span className="mx-coming">Not available</span>
           </button>
         </div>
         {error && <p className="mx-auth-error" role="alert">{error}</p>}
         <div className="mx-auth-foot"><ShieldCheck size={14} /> Secure sign-in handled by Firebase Authentication</div>
-        <p className="mx-auth-note">Google, Facebook and GitHub must be enabled in Firebase Console first. Instagram needs a separate Meta OAuth integration and is not included in this Firebase login setup.</p>
+        <p className="mx-auth-note">Only Google sign-in is enabled for this MIRROR X setup.</p>
       </section>
     </main>
   );
