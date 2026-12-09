@@ -1678,3 +1678,22 @@ button:disabled {
     border-color: rgba(210, 183, 255, .35);
   }
 }
+
+
+/* Make the mobile three-line menu trigger solid dark, not transparent. */
+@media (max-width: 760px) {
+  .topbar .mobile-toggle,
+  .topbar .icon-btn.mobile-toggle {
+    background: #241b35 !important;
+    background-image: linear-gradient(145deg, #302344 0%, #1b1528 100%) !important;
+    border: 1px solid rgba(197, 165, 255, .34) !important;
+    color: #f0e5ff !important;
+    opacity: 1 !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .42), inset 0 1px rgba(255,255,255,.08) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .topbar .mobile-toggle:active {
+    background: #3a2a52 !important;
+  }
+}
