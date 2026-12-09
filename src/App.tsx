@@ -708,23 +708,45 @@ export default function App() {
       setAiError("Text-to-speech is unavailable on this device. Your reply is still shown above.");
       return;
     }
-    window.speechSynthesis.cancel();
+
+    const synth = window.speechSynthesis;
+    synth.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = lang === "en" ? "en-US" : "ur-PK";
-    const availableVoices = window.speechSynthesis.getVoices();
     const languagePrefix = lang === "en" ? "en" : "ur";
-    const languageVoices = availableVoices.filter(voice => voice.lang.toLowerCase().startsWith(languagePrefix));
-    const genderTerms = assistantGender === "female"
-      ? /female|woman|girl|aria|jenny|samantha|susan|zira|victoria|karen|moira|tessa/i
-      : /male|man|david|mark|daniel|alex|fred|george|james|thomas|guy/i;
-    const preferredVoice = languageVoices.find(voice => genderTerms.test(voice.name));
-    const fallbackVoice = languageVoices[0] || availableVoices[0];
-    if (preferredVoice || fallbackVoice) utterance.voice = preferredVoice || fallbackVoice;
-    utterance.rate = 1.04;
+    utterance.lang = lang === "en" ? "en-US" : "ur-PK";
+
+    const availableVoices = synth.getVoices();
+    const languageVoices = availableVoices.filter(voice =>
+      voice.lang.toLowerCase().startsWith(languagePrefix)
+    );
+    const femaleVoiceNames = /female|woman|girl|aria|jenny|samantha|susan|zira|victoria|karen|moira|tessa|uzma|sara|sarah|heera|neerja/i;
+    const maleVoiceNames = /male|man|david|mark|daniel|alex|fred|george|james|thomas|guy/i;
+    const voicePattern = assistantGender === "female" ? femaleVoiceNames : maleVoiceNames;
+    const selectedVoice = languageVoices
+      .filter(voice => voicePattern.test(voice.name))
+      .sort((a, b) => Number(b.localService) - Number(a.localService))[0];
+
+    if (assistantGender === "female" && !selectedVoice) {
+      setVoiceSpeaking(false);
+      setAiError(
+        languageVoices.length
+          ? "No clearly identified female voice is installed for this language. Add a female voice in your Android text-to-speech settings, then try again. Your reply is still shown above."
+          : "No voice is installed for this language. Add an Urdu or English voice in your Android text-to-speech settings, then try again."
+      );
+      return;
+    }
+
+    if (selectedVoice) utterance.voice = selectedVoice;
+    else if (languageVoices[0]) utterance.voice = languageVoices[0];
+
+    utterance.rate = 1.02;
     utterance.onstart = () => setVoiceSpeaking(true);
     utterance.onend = () => setVoiceSpeaking(false);
-    utterance.onerror = () => setVoiceSpeaking(false);
-    window.speechSynthesis.speak(utterance);
+    utterance.onerror = () => {
+      setVoiceSpeaking(false);
+      setAiError("The selected device voice could not play. Check your text-to-speech settings.");
+    };
+    synth.speak(utterance);
   }
 
   function stopVoiceSpeaking() {
