@@ -80,30 +80,48 @@ async function requestModel(
 ): Promise<ModelResult> {
   const isLite = model === "gemini-3.5-flash-lite";
 
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey.trim()
-      },
-      body: JSON.stringify({
-        system_instruction: {
-          parts: [{ text: system }]
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 45000);
+  let response: Response;
+
+  try {
+    response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey.trim()
         },
-        contents,
-        generationConfig: {
-          maxOutputTokens,
-          thinkingConfig: {
-            thinkingLevel: isLite ? "minimal" : "low"
+        body: JSON.stringify({
+          system_instruction: {
+            parts: [{ text: system }]
+          },
+          contents,
+          generationConfig: {
+            maxOutputTokens,
+            thinkingConfig: {
+              thinkingLevel: isLite ? "minimal" : "low"
+            }
           }
-        }
-      })
+        }),
+        signal: controller.signal
+      }
+    );
+  } catch (error) {
+    window.clearTimeout(timeoutId);
+    if (controller.signal.aborted) {
+      return {
+        answer: "",
+        status: 408,
+        message: "Gemini took too long to respond. Please try again."
+      };
     }
-  );
+    throw error;
+  }
 
   if (!response.ok) {
+    window.clearTimeout(timeoutId);
     const data = await response.json().catch(
       () => ({})
     ) as GeminiResponse;
@@ -116,6 +134,7 @@ async function requestModel(
   }
 
   if (!response.body) {
+    window.clearTimeout(timeoutId);
     const data = await response.json().catch(
       () => ({})
     ) as GeminiResponse;
@@ -200,6 +219,7 @@ async function requestModel(
     }
   } finally {
     reader.releaseLock();
+    window.clearTimeout(timeoutId);
   }
 
   return {
@@ -321,6 +341,7 @@ export async function askGemini({
 
     if (
       result.status === 503 ||
+      result.status === 408 ||
       result.status === 404
     ) {
       continue;
