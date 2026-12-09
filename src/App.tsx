@@ -423,6 +423,24 @@ export default function App() {
     });
   }
 
+  function clearChatHistory() {
+    if (!messages.length) return;
+    const confirmed = window.confirm("Clear all saved MIRROR X conversation messages from this device?");
+    if (!confirmed) return;
+    messages.forEach(message => {
+      message.attachments?.forEach(file => URL.revokeObjectURL(file.previewUrl));
+    });
+    attachmentPreviewUrlsRef.current.clear();
+    setMessages([]);
+    try {
+      localStorage.removeItem("mirror-x-chat-v1");
+    } catch {
+      setToast("Chat cleared in this session, but browser storage could not be updated.");
+      return;
+    }
+    setToast("Conversation history cleared from this device.");
+  }
+
   async function sendMessage() {
     const value = chatInput.trim();
     const selectedFiles = [...pendingFiles];
@@ -1448,6 +1466,15 @@ export default function App() {
                         <b>MIRROR CONVERSATION</b>
                         <small>Reflect · Explore · Grow</small>
                       </div>
+                      <button
+                        className="secondary-btn compact"
+                        onClick={clearChatHistory}
+                        disabled={aiBusy || messages.length === 0}
+                        title="Clear saved conversation"
+                        aria-label="Clear saved conversation"
+                      >
+                        <Trash2 size={15} />
+                      </button>
                       <span className="online-dot" />
                     </div>
 
