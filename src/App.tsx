@@ -429,14 +429,17 @@ export default function App() {
 
   function exportChatHistory() {
     if (!messages.length) return;
-    const lines = messages.map(message => {
+    const lines = messages.map((message, index) => {
       const speaker = message.role === "user" ? "YOU" : "MIRROR X";
+      const timestamp = message.createdAt && !Number.isNaN(Date.parse(message.createdAt))
+        ? new Date(message.createdAt).toLocaleString()
+        : "Time unavailable";
       const attachmentNames = message.attachments?.length
         ? "\\nAttachments: " + message.attachments.map(file => file.name).join(", ")
         : "";
-      return `[${speaker}]\\n${message.text || "(No text)"}${attachmentNames}`;
+      return `[${index + 1}] [${speaker}] [${timestamp}]\\n${message.text || "(No text)"}${attachmentNames}`;
     });
-    const content = "MIRROR X CHAT EXPORT\\nExported: " + new Date().toLocaleString() + "\\n\\n" + lines.join("\\n\\n--------------------\\n\\n");
+    const content = "MIRROR X CHAT EXPORT\\nExported: " + new Date().toLocaleString() + "\\nMessages: " + messages.length + "\\n\\n" + lines.join("\\n\\n--------------------\\n\\n");
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
