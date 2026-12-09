@@ -1,0 +1,10 @@
+{
+  "name": "MIRROR X",
+  "short_name": "MIRROR X",
+  "description": "Meet the other version of you.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#090812",
+  "theme_color": "#090812",
+  "icons": []
+}
