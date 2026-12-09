@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, ArrowRight, Atom, Brain, Check, ChevronRight,\n  Smartphone, MessageCircle, Play, MapPin, Mail, Instagram, Send,
+  Activity, ArrowRight, Atom, Brain, Check, ChevronRight,
+  Smartphone, MessageCircle, Play, MapPin, Mail, Instagram, Send,
   CircleHelp, Clock3, Copy, GitBranch, Globe2, Home,
   Languages, Code2, LockKeyhole, Menu, Plus, Settings2, Share2,
   Sparkles, Target, Trash2, UserRound, WandSparkles, X,
@@ -468,7 +469,7 @@ export default function App() {
 
 
   function openWhatsApp() {
-    const digits = whatsAppNumber.replace(/\\D/g, "");
+    const digits = whatsAppNumber.replace(/\D/g, "");
     if (whatsAppNumber.trim() && (digits.length < 8 || digits.length > 15)) {
       setToast("Enter a valid phone number with country code.");
       return;
