@@ -1,7 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
-
 :root {
-  font-family: 'DM Sans', sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #f5f2ff;
   background: #090812;
   font-synthesis: none;
@@ -111,7 +109,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 11px;
-  font: 700 18px 'Space Grotesk';
+  font: 700 18px system-ui;
   letter-spacing: 2px;
 }
 
@@ -306,7 +304,7 @@ button:disabled {
 }
 
 .main-content h1 {
-  font: 500 clamp(38px, 5vw, 62px)/1.08 'Space Grotesk';
+  font: 500 clamp(38px, 5vw, 62px)/1.08 system-ui;
   letter-spacing: -2.8px;
   margin: 20px 0 12px;
 }
@@ -441,7 +439,7 @@ button:disabled {
 }
 
 .hero-copy h2 {
-  font: 600 31px 'Space Grotesk';
+  font: 600 31px system-ui;
   margin: 20px 0 8px;
 }
 
@@ -520,7 +518,7 @@ button:disabled {
 }
 
 .portal-x {
-  font: 700 38px 'Space Grotesk';
+  font: 700 38px system-ui;
   color: #f1e8ff;
   text-shadow: 0 0 20px #fff;
 }
@@ -557,7 +555,7 @@ button:disabled {
 }
 
 .section-heading h2 {
-  font: 600 22px 'Space Grotesk';
+  font: 600 22px system-ui;
   margin: 7px 0 0;
 }
 
@@ -598,7 +596,7 @@ button:disabled {
 }
 
 .feature-card b {
-  font: 600 15px 'Space Grotesk';
+  font: 600 15px system-ui;
 }
 
 .feature-card p {
@@ -677,7 +675,7 @@ button:disabled {
 }
 
 .twin-profile h2 {
-  font: 600 24px 'Space Grotesk';
+  font: 600 24px system-ui;
   margin: 15px 0 2px;
 }
 
@@ -1194,7 +1192,7 @@ button:disabled {
 }
 
 .empty-state h2 {
-  font: 600 23px 'Space Grotesk';
+  font: 600 23px system-ui;
 }
 
 .empty-state p {
@@ -1250,7 +1248,7 @@ button:disabled {
 }
 
 .modal h2 {
-  font: 600 26px 'Space Grotesk';
+  font: 600 26px system-ui;
   margin: 12px 0 7px;
 }
 
@@ -1577,3 +1575,31 @@ button:disabled {
 .coding-box{display:flex;flex-direction:column;gap:9px}
 .coding-result pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#e9ddff;background:#09081288;border:1px solid var(--line);border-radius:12px;padding:14px;max-height:560px;overflow:auto}
 .coding-result .secondary-btn{width:auto;margin-top:8px}
+
+
+/* Performance: avoid external font downloads and expensive mobile blur effects. */
+@media (max-width: 760px) {
+  .glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,.16), inset 0 1px rgba(255,255,255,.05);
+  }
+  .ambient, .portal-halo {
+    filter: none;
+    opacity: .10;
+  }
+  .page-enter {
+    animation-duration: .16s;
+  }
+  .nav-item, .primary-btn {
+    transition: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
