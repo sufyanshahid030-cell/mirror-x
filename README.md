@@ -2,7 +2,7 @@
 
 **Meet the other version of you.**
 
-MIRROR X is a mobile-first, responsive digital-twin web app built with React, TypeScript and Vite. The current release combines local-first personal tools with optional Google Gemini-powered features.
+MIRROR X is a mobile-first, responsive digital-twin web app built with React, TypeScript and Vite. The current release combines local-first personal tools with optional Google Gemini-powered features. Google sign-in is required by the current hosted build; personal profile data remains stored in the browser on the device.
 
 ## Features
 
@@ -11,14 +11,14 @@ MIRROR X is a mobile-first, responsive digital-twin web app built with React, Ty
 - **AI Translation:** translate between supported languages including English, Roman Urdu, Urdu, Punjabi, Arabic, Hindi, French, German, Spanish, Chinese, Japanese and Turkish.
 - **AI Coding Assistant:** generate, explain, debug and review code in common programming languages. It does not execute code.
 - **Personal Life Manager:** manage tasks, priorities, due dates, goals, quick notes and a manual habit checklist.
-- **Voice Chat:** browser speech recognition and speech playback around Gemini text replies. Users choose a female or male assistant persona; the browser voice is selected by available voice-name hints and may fall back if the device does not provide a matching voice. This is not Gemini Live; speech support depends on the browser and device.
+- **Voice Chat:** browser speech recognition and speech playback around Gemini text replies, with sentence streaming, stop/resume, interruption, a short voice conversation context and an optional foreground “Hey MIRROR X” wake phrase. Wake phrase listening works only while the app is open and visible; it is not always-on or background listening. Users choose a female or male assistant persona; actual speech voice availability depends on the browser and device. This is not Gemini Live.
 - **App Control shortcuts:** open WhatsApp with a prepared message draft and launch supported app/web shortcuts. MIRROR X does not send WhatsApp messages automatically and does not control other apps in the background.
 
 ## Free-use and privacy notes
 
 - Gemini features require the user to provide their own Google Gemini API key and remain subject to Google's current free-tier quotas and terms. There is no paid-provider fallback or unlimited-use promise.
 - The Gemini key is held in browser `sessionStorage`; it is not a secure server-side secret. Use this only on a trusted personal device and clear the browser session when finished.
-- App profile, memory, tasks, goals, habits and notes are stored locally in the browser on that device. There is no account sync or cloud backup.
+- App profile, memory, tasks, goals, habits, notes and text chat history are stored locally in the browser on that device. There is no cross-device account sync. Full profile backup can be exported manually; chat export is separate.
 - Avoid storing passwords, payment details or other highly sensitive information.
 - No app feature can bypass Google's quotas or Android permissions.
 
