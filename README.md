@@ -1,59 +1,49 @@
-# MIRROR X — Phase 1 Foundation
+# MIRROR X
 
 **Meet the other version of you.**
 
-MIRROR X is an Android + Web responsive, local-first prototype built with React, TypeScript and Vite. It is designed to be free to run and does not require an API key, account, paid service, or backend for its current prototype features.
+MIRROR X is a mobile-first, responsive digital-twin web app built with React, TypeScript and Vite. The current release combines local-first personal tools with optional Google Gemini-powered features.
 
-## Included in this package
+## Features
 
-- Responsive futuristic liquid-glass interface
-- English / Roman Urdu language toggle
-- Local digital twin profile creation
-- Multiple twin profiles
-- Twin conversation prototype (rule-based demo, not live AI)
-- What-if scenario reflection prototype (not a prediction engine)
-- Personal milestone timeline
-- Shareable twin text card using the device share sheet or clipboard
-- Local browser storage and delete-data control
-- PWA manifest starter
+- **Digital Twin:** create and manage local twin profiles, chat with the twin demo, explore what-if reflections, view milestones and share a text card.
+- **Long-Term Memory:** add, review, delete and export user-approved memory notes. Selected recent notes can be included as context in Gemini requests.
+- **AI Translation:** translate between supported languages including English, Roman Urdu, Urdu, Punjabi, Arabic, Hindi, French, German, Spanish, Chinese, Japanese and Turkish.
+- **AI Coding Assistant:** generate, explain, debug and review code in common programming languages. It does not execute code.
+- **Personal Life Manager:** manage tasks, priorities, due dates, goals, quick notes and a manual habit checklist.
+- **Voice Chat:** browser speech recognition and speech playback around Gemini text replies. This is not Gemini Live; speech support depends on the browser and device.
+- **App Control shortcuts:** open WhatsApp with a prepared message draft and launch supported app/web shortcuts. MIRROR X does not send WhatsApp messages automatically and does not control other apps in the background.
 
-## Requirements
+## Free-use and privacy notes
 
-- Node.js 20 or newer
-- npm
+- Gemini features require the user to provide their own Google Gemini API key and remain subject to Google's current free-tier quotas and terms. There is no paid-provider fallback or unlimited-use promise.
+- The Gemini key is held in browser `sessionStorage`; it is not a secure server-side secret. Use this only on a trusted personal device and clear the browser session when finished.
+- App profile, memory, tasks, goals, habits and notes are stored locally in the browser on that device. There is no account sync or cloud backup.
+- Avoid storing passwords, payment details or other highly sensitive information.
+- No app feature can bypass Google's quotas or Android permissions.
 
 ## Run locally
+
+Requirements: Node.js 20+ and npm.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the local address printed by Vite.
-
-## Create a production web build
+Create a production build:
 
 ```bash
 npm run build
 ```
 
-The static production site is written to `dist/`.
+The static build is written to `dist/`.
 
-## Android
+## Hosting and Android
 
-This phase is a responsive web app / PWA foundation. It can be opened in an Android browser and added to the home screen where supported. It is **not yet a native APK**. Native Android packaging is intentionally deferred until the app is tested and the next phases are implemented.
+The app is hosted as a static site on GitHub Pages and can be opened in an Android browser. Use the browser's **Add to Home screen** option where available.
 
-## Free hosting
-
-The generated `dist/` folder can be deployed to GitHub Pages or another static host. Hosting providers may change their free-tier limits; check current terms before publishing.
-
-## Privacy and AI status
-
-- Profile data is stored in this browser/device using `localStorage`.
-- There is no account sync or cloud backup.
-- The chat and scenario responses in this prototype are local demo logic, not Gemini or another live AI service.
-- Do not enter sensitive personal information.
-- No analytics, ads, payments, subscriptions, or paid API calls are included.
+This repository is currently a web app/PWA starter, **not a native Android APK**. Full Android accessibility-based app control, dependable background reminders, and native integrations require a separate Android layer, explicit permissions and platform-policy review. Native packaging should happen only after the web release is tested.
 
 ## Project structure
 
@@ -61,21 +51,15 @@ The generated `dist/` folder can be deployed to GitHub Pages or another static h
 mirror-x/
 ├── index.html
 ├── package.json
-├── tsconfig.json
-├── tsconfig.node.json
-├── vite.config.ts
 ├── public/
 │   └── manifest.webmanifest
 └── src/
     ├── App.tsx
+    ├── gemini.ts
     ├── main.tsx
     └── styles.css
 ```
 
-## Next phases
+## Build validation
 
-1. Test the foundation on Android and desktop browsers.
-2. Add robust offline caching and accessibility refinements.
-3. Design a secure optional AI connection without embedding a shared API key.
-4. Implement scenario history, twin comparison, and exportable visual cards.
-5. Evaluate native Android packaging after the web app is stable.
+GitHub Actions runs the TypeScript/Vite production build and deploys the site when changes are pushed to the main branch.
