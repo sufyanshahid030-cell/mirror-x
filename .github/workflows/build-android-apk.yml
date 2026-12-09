@@ -66,18 +66,18 @@ jobs:
           if "com.google.gms:google-services" not in root_text:
               root_text = root_text.replace(
                   "dependencies {",
-                  "dependencies {\\n        classpath 'com.google.gms:google-services:4.4.2'",
+                  "dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'",
                   1
               )
               root.write_text(root_text)
           app_text = app.read_text()
           if "com.google.gms.google-services" not in app_text:
-              app.write_text(app_text.rstrip() + "\\n\\napply plugin: 'com.google.gms.google-services'\\n")
+              app.write_text(app_text.rstrip() + "\n\napply plugin: 'com.google.gms.google-services'\n")
           vars_text = variables.read_text()
           if "rgcfaIncludeGoogle" not in vars_text:
               vars_text = vars_text.replace(
                   "ext {",
-                  "ext {\\n    rgcfaIncludeGoogle = true\\n    androidxCredentialsVersion = '1.3.0'",
+                  "ext {\n    rgcfaIncludeGoogle = true\n    androidxCredentialsVersion = '1.3.0'",
                   1
               )
               variables.write_text(vars_text)
