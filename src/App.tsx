@@ -686,6 +686,7 @@ export default function App() {
   }
 
   function clearVoiceConversation() {
+    stopWakeWord();
     voiceAbortRef.current?.abort();
     voiceAbortRef.current = null;
     setVoiceBusy(false);
@@ -781,6 +782,8 @@ export default function App() {
   }, [wakeWordEnabled]);
 
   function startVoiceListening() {
+    wakeWordActiveRef.current = false;
+    setWakeWordEnabled(false);
     voiceAbortRef.current?.abort();
     voiceAbortRef.current = null;
     setVoiceBusy(false);
@@ -839,11 +842,29 @@ export default function App() {
   }
 
   function stopVoiceListening() {
+    if (wakeWordActiveRef.current) {
+      stopWakeWord();
+      return;
+    }
     const recognition = recognitionRef.current;
     recognitionRef.current = null;
     recognition?.abort?.();
     setVoiceListening(false);
   }
+
+  useEffect(() => () => {
+    wakeWordActiveRef.current = false;
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    if (recognition) {
+      recognition.onend = null;
+      recognition.onerror = null;
+      recognition.onresult = null;
+      recognition.abort();
+    }
+    voiceAbortRef.current?.abort();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, []);
 
   function speakVoiceReply(text: string, queue = false) {
     if (!("speechSynthesis" in window)) {
