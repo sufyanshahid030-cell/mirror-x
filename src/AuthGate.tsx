@@ -62,28 +62,10 @@ export default function AuthGate({ children }: Props) {
       if (nativeReady) setChecking(false);
     });
 
-    if (native) {
-      void (async () => {
-        try {
-          const current = await FirebaseAuthentication.getCurrentUser();
-          if (current.user) {
-            const tokenResult = await FirebaseAuthentication.getIdToken();
-            await signInWithCredential(auth, GoogleAuthProvider.credential(tokenResult.token));
-          }
-        } catch (cause) {
-          if (active) setError(errorMessage(cause));
-        } finally {
-          nativeReady = true;
-          if (active) setChecking(false);
-        }
-      })();
-    } else {
-      // Do not use Firebase redirect auth on the web: storage-partitioned
-      // browsers can lose the redirect state and produce "missing initial state".
-      // Existing popup sessions are restored by onAuthStateChanged.
-      nativeReady = true;
-      if (active) setChecking(false);
-    }
+    // Firebase JS Auth restores the web session from IndexedDB on Android
+    // and its normal persistence on browsers. No redirect result is read.
+    nativeReady = true;
+    if (active) setChecking(false);
 
     return () => {
       active = false;
@@ -97,9 +79,14 @@ export default function AuthGate({ children }: Props) {
     const native = Capacitor.isNativePlatform();
     try {
       if (native) {
-        await FirebaseAuthentication.signInWithGoogle();
-        const tokenResult = await FirebaseAuthentication.getIdToken();
-        await signInWithCredential(auth, GoogleAuthProvider.credential(tokenResult.token));
+        // Native Google UI returns a Google ID token. Exchange that token
+        // for a Firebase JS session so the rest of MIRROR X keeps working.
+        const result = await FirebaseAuthentication.signInWithGoogle();
+        const googleIdToken = result.credential?.idToken;
+        if (!googleIdToken) {
+          throw new Error("Google ID token nahi mila. Firebase Android SHA-1 aur Google provider settings check karo.");
+        }
+        await signInWithCredential(auth, GoogleAuthProvider.credential(googleIdToken));
       } else {
         const provider = new GoogleAuthProvider();
         provider.setCustomParameters({ prompt: "select_account" });
