@@ -519,7 +519,8 @@ export default function App() {
       setAiError("");
       setToast("Gemini key saved in this browser tab.");
     } catch {
-      setAiError("This browser blocked session storage. Allow site storage or use the key for this session without saving.");
+      setApiKey(value);
+      setAiError("This browser blocked session storage. The key is active only until this page is closed.");
     }
   }
 
