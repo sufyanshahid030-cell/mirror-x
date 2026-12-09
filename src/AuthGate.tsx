@@ -26,9 +26,11 @@ export default function AuthGate({ children }: Props) {
         const saved = JSON.parse(localStorage.getItem(key) || "{}");
         saved.name = next.displayName;
         if (Array.isArray(saved.twins)) {
+          const activeId = saved.twins.find((twin: { id?: string }) => twin.id === saved.activeTwin)?.id
+            || saved.twins[0]?.id;
           saved.twins = saved.twins.map((twin: { id?: string; name?: string }) => ({
             ...twin,
-            name: twin.id === saved.activeTwin ? next.displayName : twin.name
+            name: twin.id === activeId ? next.displayName : twin.name
           }));
         }
         localStorage.setItem(key, JSON.stringify(saved));
