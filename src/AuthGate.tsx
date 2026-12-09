@@ -81,7 +81,7 @@ export default function AuthGate({ children }: Props) {
       if (native) {
         // Native Google UI returns a Google ID token. Exchange that token
         // for a Firebase JS session so the rest of MIRROR X keeps working.
-        const result = await FirebaseAuthentication.signInWithGoogle();
+        const result = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
         const googleIdToken = result.credential?.idToken;
         if (!googleIdToken) {
           throw new Error("Google ID token nahi mila. Firebase Android SHA-1 aur Google provider settings check karo.");
