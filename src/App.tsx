@@ -1225,9 +1225,29 @@ export default function App() {
       // The in-memory key is still cleared below.
     }
 
+    // Stop every active voice/AI operation before clearing personal data.
+    wakeWordActiveRef.current = false;
+    voiceAbortRef.current?.abort();
+    voiceAbortRef.current = null;
     recognitionRef.current?.abort?.();
     recognitionRef.current = null;
     window.speechSynthesis?.cancel();
+
+    setWakeWordEnabled(false);
+    setVoiceConversation([]);
+    setVoiceBusy(false);
+    setVoiceListening(false);
+    setVoiceSpeaking(false);
+    setVoicePaused(false);
+    setAiBusy(false);
+    setAiError("");
+    setTranslationBusy(false);
+    setCodingBusy(false);
+    setChatInput("");
+    setChatSearch("");
+    setMemoryDraft("");
+    setLifeTaskDraft("");
+    setMobileMenu(false);
 
     setApiKey("");
     setKeyDraft("");
