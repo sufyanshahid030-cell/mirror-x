@@ -1611,6 +1611,11 @@ export default function App() {
                     Use your Google AI Studio key. It is stored only
                     in this browser tab, not in GitHub or MIRROR X servers.
                   </p>
+                  <p className="ai-help">
+                    FREE-TIER ONLY: Do not link Cloud Billing or add paid credits to this Google project.
+                    If Google asks you to set up billing or upgrade, stop and do not continue.
+                    MIRROR X cannot block charges on a billing-enabled API key.
+                  </p>
 
                   <input
                     className="api-key-input"
