@@ -3,6 +3,7 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User
 } from "firebase/auth";
@@ -51,6 +52,24 @@ export default function AuthGate({ children }: Props) {
       await signInWithPopup(auth, provider);
     } catch (cause) {
       const code = (cause as { code?: string })?.code || "";
+
+      // Mobile browsers and embedded webviews can block sign-in popups.
+      // Fall back to Google's full-page redirect instead of making login fail.
+      if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+        try {
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch (redirectCause) {
+          const redirectCode = (redirectCause as { code?: string })?.code || "";
+          const redirectMessages: Record<string, string> = {
+            "auth/unauthorized-domain": "GitHub Pages domain Firebase Authentication ke Authorized domains mein add karna hoga.",
+            "auth/operation-not-allowed": "Ye login provider Firebase Console mein abhi enable nahi hai."
+          };
+          setError(redirectMessages[redirectCode] || (redirectCause instanceof Error ? redirectCause.message : "Google redirect login nahi ho saka."));
+          return;
+        }
+      }
+
       const messages: Record<string, string> = {
         "auth/operation-not-allowed": "Ye login provider Firebase Console mein abhi enable nahi hai.",
         "auth/unauthorized-domain": "GitHub Pages domain Firebase Authentication ke Authorized domains mein add karna hoga.",
