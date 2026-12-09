@@ -46,9 +46,9 @@ export default function AuthGate({ children }: Props) {
   async function login() {
     setBusy("google");
     setError("");
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
     try {
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: "select_account" });
       await signInWithPopup(auth, provider);
     } catch (cause) {
       const code = (cause as { code?: string })?.code || "";
