@@ -1834,3 +1834,8 @@ body {
  .layout{margin-top:10px}
 }
 @media(prefers-reduced-motion:reduce){.top-feature-link{transition:none}}
+
+
+/* Assistant voice preference controls */
+.profile-gender-select{width:100%;background:#090812;color:#f2eaff;border:1px solid var(--line);border-radius:11px;padding:12px;font:inherit;font-size:12px;margin:0 0 12px;outline:0}
+.settings-card .setting-row select{max-width:130px;background:#211a31;color:#e8dcfa;border:1px solid var(--line);border-radius:10px;padding:9px;font-size:11px}
