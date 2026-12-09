@@ -799,6 +799,84 @@ button:disabled {
   border-radius: 14px 4px 14px 14px;
 }
 
+
+.pending-attachments,
+.message-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 15px;
+}
+.pending-attachment,
+.message-attachment {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 190px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff0a;
+}
+.pending-attachment img,
+.message-attachment img {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 7px;
+}
+.pending-attachment small,
+.message-attachment small {
+  min-width: 0;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #cfc4df;
+  font-size: 9px;
+}
+.pending-attachment > button {
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff18;
+  color: #eee;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+}
+.attachment-file-icon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: #c7a8ff;
+  background: #a77bdd20;
+}
+.attach-btn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: #c7a8ff;
+  cursor: pointer;
+}
+.attach-btn:hover {
+  background: #ffffff12;
+}
+.attach-btn input {
+  display: none;
+}
+.chat-compose input {
+  flex: 1;
+  width: 0;
+}
+
 .chat-compose {
   margin: 0 15px 8px;
   display: flex;
