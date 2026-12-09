@@ -236,6 +236,7 @@ export default function App() {
   const attachmentPreviewUrlsRef = useRef<Set<string>>(new Set());
   const [messages, setMessages] = useState<Message[]>(readChatHistory);
   const [chatInput, setChatInput] = useState("");
+  const [chatSearch, setChatSearch] = useState("");
   const [pendingFiles, setPendingFiles] = useState<ChatAttachment[]>([]);
   const [toast, setToast] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -1509,11 +1510,24 @@ export default function App() {
                       <span className="online-dot" />
                     </div>
 
+                    <input
+                      className="app-control-input"
+                      type="search"
+                      value={chatSearch}
+                      onChange={e => setChatSearch(e.target.value)}
+                      placeholder="Search this conversation…"
+                      aria-label="Search conversation messages"
+                    />
                     <div className="messages">
                       {(messages.length
                         ? messages
                         : [{ role: "twin" as const, text: t.welcome }]
-                      ).map((m, i) => (
+                      ).filter(m => {
+                        const query = chatSearch.trim().toLowerCase();
+                        if (!query) return true;
+                        const attachmentNames = m.attachments?.map(file => file.name).join(" ") || "";
+                        return `${m.text} ${attachmentNames}`.toLowerCase().includes(query);
+                      }).map((m, i) => (
                         <div
                           key={i}
                           className={`message ${m.role}`}
@@ -1541,6 +1555,11 @@ export default function App() {
                           ) : null}
                         </div>
                       ))}
+                      {messages.length > 0 && chatSearch.trim() && !messages.some(m => {
+                        const query = chatSearch.trim().toLowerCase();
+                        const attachmentNames = m.attachments?.map(file => file.name).join(" ") || "";
+                        return `${m.text} ${attachmentNames}`.toLowerCase().includes(query);
+                      }) && <p className="ai-help">No matching messages found.</p>}
                     </div>
 
                     {pendingFiles.length > 0 && (
