@@ -623,6 +623,9 @@ export default function App() {
     setVoiceReply("");
     setVoiceBusy(true);
     setAiError("");
+    window.speechSynthesis?.cancel?.();
+    setVoiceSpeaking(false);
+    let speechBuffer = "";
     try {
       const reply = await askGemini({
         apiKey,
@@ -630,11 +633,28 @@ export default function App() {
         lang,
         twin: current,
         memoryContext,
-        prompt: "Reply naturally as a concise spoken conversation. Avoid markdown, lists and symbols that sound awkward when read aloud. User said: " + prompt,
-        maxOutputTokens: 350
+        prompt: "Reply naturally as a concise spoken conversation. Use short, natural sentences. Avoid markdown, lists and symbols that sound awkward when read aloud. User said: " + prompt,
+        maxOutputTokens: 350,
+        onChunk: chunk => {
+          setVoiceReply(previous => previous + chunk);
+          speechBuffer += chunk;
+
+          let boundary = /[.!?؟۔](?:["'”’)]*)\s/.exec(speechBuffer);
+          while (boundary) {
+            const end = boundary.index + boundary[0].length;
+            const sentence = speechBuffer.slice(0, end).trim();
+            speechBuffer = speechBuffer.slice(end).trimStart();
+            if (sentence && "speechSynthesis" in window) {
+              speakVoiceReply(sentence, true);
+            }
+            boundary = /[.!?؟۔](?:["'”’)]*)\s/.exec(speechBuffer);
+          }
+        }
       });
-      setVoiceReply(reply);
-      speakVoiceReply(reply);
+      if (speechBuffer.trim() && "speechSynthesis" in window) {
+        speakVoiceReply(speechBuffer.trim(), true);
+      }
+      if (!("speechSynthesis" in window)) speakVoiceReply(reply);
     } catch (error) {
       setAiError(error instanceof Error ? error.message : "Voice conversation failed.");
     } finally {
@@ -703,14 +723,14 @@ export default function App() {
     setVoiceListening(false);
   }
 
-  function speakVoiceReply(text: string) {
+  function speakVoiceReply(text: string, queue = false) {
     if (!("speechSynthesis" in window)) {
       setAiError("Text-to-speech is unavailable on this device. Your reply is still shown above.");
       return;
     }
 
     const synth = window.speechSynthesis;
-    synth.cancel();
+    if (!queue) synth.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     const languagePrefix = lang === "en" ? "en" : "ur";
     utterance.lang = lang === "en" ? "en-US" : "ur-PK";
@@ -741,7 +761,7 @@ export default function App() {
 
     utterance.rate = 1.02;
     utterance.onstart = () => setVoiceSpeaking(true);
-    utterance.onend = () => setVoiceSpeaking(false);
+    utterance.onend = () => setVoiceSpeaking(synth.speaking);
     utterance.onerror = () => {
       setVoiceSpeaking(false);
       setAiError("The selected device voice could not play. Check your text-to-speech settings.");
