@@ -1536,6 +1536,24 @@ export default function App() {
                           <p>
                             {m.text || (aiBusy ? "Thinking…" : "")}
                           </p>
+                          {m.text.trim() && (
+                            <button
+                              type="button"
+                              className="secondary-btn compact"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(m.text);
+                                  setToast("Message copied.");
+                                } catch {
+                                  setToast("Copy is not available in this browser.");
+                                }
+                              }}
+                              aria-label="Copy this message"
+                              title="Copy message"
+                            >
+                              <Copy size={13} /> Copy
+                            </button>
+                          )}
                           {m.attachments?.length ? (
                             <div className="message-attachments">
                               {m.attachments.map(file => (
