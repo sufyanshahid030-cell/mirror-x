@@ -10,12 +10,12 @@ export type FreeGeminiModel = {
 
 export const FREE_GEMINI_MODELS: FreeGeminiModel[] = [
   {
-    id: "gemini-3.8-flash",
-    name: "Gemini 3.8 Flash"
+    id: "gemini-3.5-flash-lite",
+    name: "Gemini 3.5 Flash-Lite · Sonic"
   },
   {
-    id: "gemini-3.5-flash-lite",
-    name: "Gemini 3.5 Flash-Lite"
+    id: "gemini-3.8-flash",
+    name: "Gemini 3.8 Flash"
   }
 ];
 
@@ -39,9 +39,7 @@ type GeminiResponse = {
   };
   candidates?: Array<{
     content?: {
-      parts?: Array<{
-        text?: string;
-      }>;
+      parts?: Array<{ text?: string }>;
     };
   }>;
 };
@@ -55,6 +53,7 @@ type ModelResult = {
 export async function listFreeGeminiModels(
   _apiKey?: string
 ): Promise<FreeGeminiModel[]> {
+  // Static allowlist: no extra network request.
   return [...FREE_GEMINI_MODELS];
 }
 
@@ -68,6 +67,8 @@ async function requestModel(
   }>,
   onChunk?: (chunk: string) => void
 ): Promise<ModelResult> {
+  const isLite = model === "gemini-3.5-flash-lite";
+
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
     {
@@ -82,8 +83,10 @@ async function requestModel(
         },
         contents,
         generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 700
+          maxOutputTokens: 512,
+          thinkingConfig: {
+            thinkingLevel: isLite ? "minimal" : "low"
+          }
         }
       })
     }
@@ -97,8 +100,7 @@ async function requestModel(
     return {
       answer: "",
       status: response.status,
-      message:
-        data.error?.message || "Gemini request failed."
+      message: data.error?.message || "Gemini request failed."
     };
   }
 
@@ -136,9 +138,7 @@ async function requestModel(
       .map(line => line.slice(5).trim())
       .join("\n");
 
-    if (!payload || payload === "[DONE]") {
-      return;
-    }
+    if (!payload || payload === "[DONE]") return;
 
     let data: GeminiResponse;
 
@@ -208,55 +208,57 @@ export async function askGemini({
   onChunk
 }: GeminiArgs): Promise<string> {
   if (!apiKey.trim()) {
-    throw new Error(
-      "Add your Gemini API key in Settings first."
-    );
+    throw new Error("Add your Gemini API key in Settings first.");
   }
 
   const selectedModel = model
-    ? FREE_GEMINI_MODELS.find(
-        item => item.id === model
-      )
+    ? FREE_GEMINI_MODELS.find(item => item.id === model)
     : FREE_GEMINI_MODELS[0];
 
   if (!selectedModel) {
-    throw new Error(
-      "Selected model is not in the free model allowlist."
-    );
+    throw new Error("Selected model is not in the free model allowlist.");
   }
+
+  const system = [
+    "You are MIRROR X, a fast and helpful personal AI companion.",
+    "Answer directly. Avoid unnecessary reasoning and long introductions.",
+    "Keep normal replies short, clear and useful.",
+    "Never invent personal facts or claim to predict the future.",
+    lang === "ur"
+      ? "Reply in natural Roman Urdu."
+      : lang === "mix"
+        ? "Reply in natural Roman Urdu and English mix."
+        : "Reply in English.",
+    `Twin: ${twin?.name || "User"}.`,
+    `Style: ${twin?.archetype || "The Explorer"}.`,
+    `Goal: ${twin?.note || "Not provided"}.`
+  ].join("\n");
+
+  const recentHistory = history
+    .slice(-4)
+    .filter(item => item.text.trim())
+    .map(item => ({
+      role: item.role,
+      parts: [{
+        text: item.text.slice(-1200)
+      }]
+    }));
+
+  const contents = [
+    ...recentHistory,
+    {
+      role: "user" as const,
+      parts: [{
+        text: prompt.slice(0, 3000)
+      }]
+    }
+  ];
 
   const modelsToTry = [
     selectedModel,
     ...FREE_GEMINI_MODELS.filter(
       item => item.id !== selectedModel.id
     )
-  ];
-
-  const system = [
-    "You are MIRROR X, a thoughtful personal AI companion.",
-    "Be helpful, warm, clear, honest and practical.",
-    "Never claim to predict the user's actual future.",
-    "Do not invent personal facts.",
-    lang === "ur"
-      ? "Reply in natural Roman Urdu only."
-      : lang === "mix"
-        ? "Reply naturally using a mix of Roman Urdu and English."
-        : "Reply in English.",
-    `Twin name: ${twin?.name || "Not provided"}.`,
-    `Twin style: ${twin?.archetype || "The Explorer"}.`,
-    `User goal: ${twin?.note || "Not provided"}.`,
-    "Keep answers concise unless more detail is requested."
-  ].join("\n");
-
-  const contents = [
-    ...history.slice(-8).map(item => ({
-      role: item.role,
-      parts: [{ text: item.text }]
-    })),
-    {
-      role: "user" as const,
-      parts: [{ text: prompt }]
-    }
   ];
 
   for (const currentModel of modelsToTry) {
@@ -274,26 +276,19 @@ export async function askGemini({
       throw new Error(
         error instanceof Error
           ? error.message
-          : "Network error. Check your internet connection."
+          : "Network error. Check your internet."
       );
     }
 
-    if (
-      result.status >= 200 &&
-      result.status < 300
-    ) {
-      if (result.answer) {
-        return result.answer;
-      }
+    if (result.status >= 200 && result.status < 300) {
+      if (result.answer) return result.answer;
 
-      throw new Error(
-        "Gemini returned an empty response."
-      );
+      throw new Error("Gemini returned an empty response.");
     }
 
     if (result.status === 429) {
       throw new Error(
-        "Gemini free-tier quota reached. Try again later. No paid fallback was used."
+        "Free quota reached. Please try again later. No paid fallback used."
       );
     }
 
@@ -310,6 +305,6 @@ export async function askGemini({
   }
 
   throw new Error(
-    "No available free Gemini model responded. Please try again later."
+    "Free Gemini models are currently unavailable. Try again later."
   );
 }
