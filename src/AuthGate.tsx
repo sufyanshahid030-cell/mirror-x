@@ -2,11 +2,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import {
   GoogleAuthProvider,
-  getRedirectResult,
   onAuthStateChanged,
   signInWithCredential,
   signInWithPopup,
-  signInWithRedirect,
   signOut,
   type User
 } from "firebase/auth";
@@ -80,11 +78,11 @@ export default function AuthGate({ children }: Props) {
         }
       })();
     } else {
-      void getRedirectResult(auth).catch(cause => {
-        if (active) setError(errorMessage(cause));
-      }).finally(() => {
-        if (active) setChecking(false);
-      });
+      // Do not use Firebase redirect auth on the web: storage-partitioned
+      // browsers can lose the redirect state and produce "missing initial state".
+      // Existing popup sessions are restored by onAuthStateChanged.
+      nativeReady = true;
+      if (active) setChecking(false);
     }
 
     return () => {
@@ -105,16 +103,9 @@ export default function AuthGate({ children }: Props) {
       } else {
         const provider = new GoogleAuthProvider();
         provider.setCustomParameters({ prompt: "select_account" });
-        try {
-          await signInWithPopup(auth, provider);
-        } catch (cause) {
-          const code = (cause as { code?: string })?.code || "";
-          if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
-            await signInWithRedirect(auth, provider);
-            return;
-          }
-          throw cause;
-        }
+        // Popup is the only Firebase web flow used here. Redirect auth is
+        // intentionally disabled because partitioned WebViews can lose state.
+        await signInWithPopup(auth, provider);
       }
     } catch (cause) {
       setError(errorMessage(cause));
