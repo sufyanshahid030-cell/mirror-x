@@ -734,7 +734,7 @@ export default function App() {
 
   function exportFullBackup() {
     const data = {
-      name, goal, archetype, twins, activeTwin, milestones, lang,
+      name, goal, archetype, twins, activeTwin, milestones, lang, assistantGender,
       memories, lifeTasks, lifeGoal, lifeNote, lifeHabits
     };
     const payload = JSON.stringify({
@@ -769,6 +769,7 @@ export default function App() {
         (data.goal !== undefined && typeof data.goal !== "string") ||
         (data.archetype !== undefined && typeof data.archetype !== "string") ||
         (data.lang !== undefined && !["en", "ur", "mix"].includes(data.lang)) ||
+        (data.assistantGender !== undefined && !["female", "male"].includes(data.assistantGender)) ||
         (data.twins !== undefined && !validArray(data.twins)) ||
         (data.milestones !== undefined && !validArray(data.milestones)) ||
         (data.memories !== undefined && !validArray(data.memories)) ||
@@ -806,6 +807,7 @@ export default function App() {
       setActiveTwin(restoredActiveTwin);
       setMilestones(Array.isArray(data.milestones) ? data.milestones.filter((x: unknown) => typeof x === "string").map((x: string) => x.slice(0, 300)).slice(0, 200) : []);
       setLang(["en", "ur", "mix"].includes(data.lang) ? data.lang : "en");
+      setAssistantGender(data.assistantGender === "male" ? "male" : "female");
       setMemories(restoredMemories);
       setLifeTasks(restoredTasks);
       setLifeGoal(typeof data.lifeGoal === "string" ? data.lifeGoal.slice(0, 500) : "");
