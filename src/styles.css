@@ -1559,3 +1559,7 @@ button:disabled {
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Long-term memory */
+.memory-editor{border-radius:18px;padding:20px;margin-top:22px}.memory-editor label{display:block;color:#c0a5ec;font-size:10px;letter-spacing:1.4px;font-weight:700;margin-bottom:10px}.memory-editor textarea{width:100%;resize:vertical;min-height:90px;background:#09081288;border:1px solid var(--line);border-radius:12px;padding:13px;color:#f7f2ff;outline:0;font:inherit;font-size:12px}.memory-editor textarea:focus{border-color:#a47bd5}.memory-editor-footer,.memory-list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}.memory-editor-footer small{color:#968ba7;font-size:10px}.memory-list-head{margin:28px 0 14px}.memory-list-head h2{margin:6px 0 0;font:600 21px "Space Grotesk"}.memory-export{width:auto;margin:0;white-space:nowrap}.memory-list{display:flex;flex-direction:column;gap:9px}.memory-item{border-radius:13px;padding:13px;display:flex;align-items:flex-start;gap:11px}.memory-item-icon{color:#c4a6f2;background:#a77bdd20;border-radius:9px;padding:8px;flex-shrink:0}.memory-item p{flex:1;margin:2px 0 0;color:#d4ccdf;font-size:12px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}.memory-item .delete-btn{flex-shrink:0}@media(max-width:420px){.memory-editor-footer,.memory-list-head{align-items:flex-start;flex-direction:column}.memory-export{width:100%}}
