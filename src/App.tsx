@@ -148,6 +148,22 @@ function readStore(): any {
   }
 }
 
+function readChatHistory(): Message[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem("mirror-x-chat-v1") || "[]");
+    if (!Array.isArray(saved)) return [];
+    return saved.filter((item: any) =>
+      item && (item.role === "user" || item.role === "twin") &&
+      typeof item.text === "string"
+    ).slice(-100).map((item: any) => ({
+      role: item.role,
+      text: item.text.slice(0, 12000)
+    }));
+  } catch {
+    return [];
+  }
+}
+
 function readSessionKey(): string {
   try {
     return sessionStorage.getItem("mirror-x-gemini-key") || "";
@@ -218,7 +234,7 @@ export default function App() {
   const voiceAbortRef = useRef<AbortController | null>(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
   const attachmentPreviewUrlsRef = useRef<Set<string>>(new Set());
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(readChatHistory);
   const [chatInput, setChatInput] = useState("");
   const [pendingFiles, setPendingFiles] = useState<ChatAttachment[]>([]);
   const [toast, setToast] = useState("");
@@ -259,6 +275,22 @@ export default function App() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang, assistantGender, name, goal, archetype, twins, activeTwin, milestones, memories, lifeTasks, lifeGoal, lifeNote, lifeHabits]);
+
+  useEffect(() => {
+    // Save text only; temporary attachment preview URLs cannot survive a reload.
+    const timer = window.setTimeout(() => {
+      try {
+        const history = messages.slice(-100).map(({ role, text }) => ({
+          role,
+          text: text.slice(0, 12000)
+        }));
+        localStorage.setItem("mirror-x-chat-v1", JSON.stringify(history));
+      } catch {
+        setToast("Chat history could not be saved. Device storage may be full.");
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [messages]);
 
   useEffect(() => {
     if (!toast) return;
@@ -1067,6 +1099,7 @@ export default function App() {
       setLifeNote(typeof data.lifeNote === "string" ? data.lifeNote.slice(0, 5000) : "");
       setLifeHabits(restoredHabits);
       setMessages([]);
+      try { localStorage.removeItem("mirror-x-chat-v1"); } catch { /* Chat state is cleared in memory. */ }
       setToast("Backup restored on this device.");
     } catch (error) {
       setToast(error instanceof Error ? error.message : "Could not restore this backup.");
@@ -1122,6 +1155,7 @@ export default function App() {
 
     try {
       localStorage.removeItem(STORE);
+      localStorage.removeItem("mirror-x-chat-v1");
     } catch {
       // Continue clearing in-memory data even if browser storage is blocked.
     }
