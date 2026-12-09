@@ -33,7 +33,7 @@ type Message = {
 
 type Language = "en" | "ur" | "mix";
 type MemoryItem = { id: string; text: string; createdAt: string };
-type Tab = "home" | "twin" | "scenarios" | "timeline" | "memory" | "settings";
+type Tab = "home" | "twin" | "scenarios" | "timeline" | "memory" | "translate" | "settings";
 
 const STORE = "mirror-x-v1";
 
@@ -173,6 +173,11 @@ export default function App() {
   );
   const [memories, setMemories] = useState<MemoryItem[]>(stored.memories || []);
   const [memoryDraft, setMemoryDraft] = useState("");
+  const [translationText, setTranslationText] = useState("");
+  const [translatedText, setTranslatedText] = useState("");
+  const [sourceLanguage, setSourceLanguage] = useState("Auto-detect");
+  const [targetLanguage, setTargetLanguage] = useState("Roman Urdu");
+  const [translationBusy, setTranslationBusy] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [pendingFiles, setPendingFiles] = useState<ChatAttachment[]>([]);
@@ -222,6 +227,7 @@ export default function App() {
     { id: "scenarios" as Tab, label: t.scenarios, icon: GitBranch },
     { id: "timeline" as Tab, label: t.timeline, icon: Clock3 },
     { id: "memory" as Tab, label: lang === "en" ? "Memory" : "Yaadein", icon: Brain },
+    { id: "translate" as Tab, label: lang === "en" ? "Translate" : "Tarjuma", icon: Languages },
     { id: "settings" as Tab, label: t.settings, icon: Settings2 }
   ], [t]);
 
@@ -454,6 +460,31 @@ export default function App() {
     setShowKey(false);
     setAiError("");
     setToast("Gemini key removed.");
+  }
+
+  async function translateText() {
+    const value = translationText.trim();
+    if (!value || translationBusy || aiBusy) return;
+    if (!apiKey) {
+      setAiError("Add your Gemini API key in Settings first.");
+      setTab("settings");
+      return;
+    }
+    setAiError("");
+    setTranslatedText("");
+    setTranslationBusy(true);
+    try {
+      const result = await askGemini({
+        apiKey,
+        lang: "en",
+        prompt: `Translate the text below from ${sourceLanguage} into ${targetLanguage}. Preserve the original meaning, names, formatting, and tone. If the source is already in the target language, return it naturally. Output only the translation, without explanations or quotation marks.\\n\\nTEXT:\\n${value.slice(0, 5000)}`
+      });
+      setTranslatedText(result);
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : "Translation failed.");
+    } finally {
+      setTranslationBusy(false);
+    }
   }
 
   function addMilestone() {
@@ -1040,6 +1071,39 @@ export default function App() {
                 </div>
               )}
               <p className="footnote">Memory is optional. Saved notes are included only when you send a Gemini request. You can delete any note or clear all app data in Settings.</p>
+            </section>
+          )}
+
+          {tab === "translate" && (
+            <section className="page-enter narrow-page">
+              <div className="eyebrow"><Languages size={14} /> LANGUAGE BRIDGE</div>
+              <h1>AI<br /><em>translator.</em></h1>
+              <p className="lead">Translate text with Gemini. Choose the source and target language, then get a clean translation.</p>
+              <div className="glass scenario-box translator-box">
+                <label htmlFor="translation-source">FROM</label>
+                <select id="translation-source" className="translator-select" value={sourceLanguage} onChange={e => setSourceLanguage(e.target.value)}>
+                  {["Auto-detect","English","Roman Urdu","Urdu","Punjabi","Arabic","Hindi","French","German","Spanish","Chinese","Japanese","Turkish"].map(item => <option key={item}>{item}</option>)}
+                </select>
+                <label htmlFor="translation-target">TRANSLATE INTO</label>
+                <select id="translation-target" className="translator-select" value={targetLanguage} onChange={e => setTargetLanguage(e.target.value)}>
+                  {["Roman Urdu","English","Urdu","Punjabi","Arabic","Hindi","French","German","Spanish","Chinese","Japanese","Turkish"].map(item => <option key={item}>{item}</option>)}
+                </select>
+                <label htmlFor="translation-text">YOUR TEXT</label>
+                <textarea id="translation-text" rows={7} maxLength={5000} value={translationText} onChange={e => setTranslationText(e.target.value)} placeholder="Yahan apna text likho ya paste karo…" />
+                <small className="translator-count">{translationText.length}/5000 characters</small>
+                <button className="primary-btn" onClick={translateText} disabled={!translationText.trim() || translationBusy || aiBusy}>
+                  <Languages size={17} /> {translationBusy ? "Translating…" : "Translate now"}
+                </button>
+              </div>
+              {translatedText && (
+                <div className="glass result-card page-enter translator-result">
+                  <div className="result-title"><Sparkles size={18} /><b>TRANSLATION · {targetLanguage.toUpperCase()}</b></div>
+                  <p>{translatedText}</p>
+                  <button className="secondary-btn" onClick={async () => { try { await navigator.clipboard.writeText(translatedText); setToast("Translation copied."); } catch { setToast("Copy is not available in this browser."); } }}><Copy size={15} /> Copy translation</button>
+                </div>
+              )}
+              {aiError && <p className="ai-error">{aiError}</p>}
+              <p className="footnote">Gemini free-tier limits apply. If the free quota is reached, translation pauses until the quota resets. No paid fallback.</p>
             </section>
           )}
 
