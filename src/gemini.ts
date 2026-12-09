@@ -10,12 +10,12 @@ export type FreeGeminiModel = {
 
 export const FREE_GEMINI_MODELS: FreeGeminiModel[] = [
   {
-    id: "gemini-3-flash-preview",
-    name: "Gemini 3 Flash Preview"
+    id: "gemini-3.8-flash",
+    name: "Gemini 3.8 Flash"
   },
   {
-    id: "gemini-2.5-flash-lite",
-    name: "Gemini 2.5 Flash-Lite"
+    id: "gemini-3.5-flash-lite",
+    name: "Gemini 3.5 Flash-Lite"
   }
 ];
 
@@ -90,25 +90,34 @@ async function requestModel(
   );
 
   if (!response.ok) {
-    const data = await response.json().catch(() => ({})) as GeminiResponse;
+    const data = await response.json().catch(
+      () => ({})
+    ) as GeminiResponse;
 
     return {
       answer: "",
       status: response.status,
-      message: data.error?.message || "Gemini request failed."
+      message:
+        data.error?.message || "Gemini request failed."
     };
   }
 
   if (!response.body) {
-    const data = await response.json().catch(() => ({})) as GeminiResponse;
-    const answer = (data.candidates?.[0]?.content?.parts || [])
+    const data = await response.json().catch(
+      () => ({})
+    ) as GeminiResponse;
+
+    const answer = (
+      data.candidates?.[0]?.content?.parts || []
+    )
       .map(part => part.text || "")
-      .join("");
+      .join("")
+      .trim();
 
     if (answer) onChunk?.(answer);
 
     return {
-      answer: answer.trim(),
+      answer,
       status: response.status,
       message: ""
     };
@@ -121,18 +130,20 @@ async function requestModel(
   let answer = "";
 
   function processEvent(eventText: string) {
-    const dataText = eventText
+    const payload = eventText
       .split(/\r?\n/)
       .filter(line => line.startsWith("data:"))
       .map(line => line.slice(5).trim())
       .join("\n");
 
-    if (!dataText || dataText === "[DONE]") return;
+    if (!payload || payload === "[DONE]") {
+      return;
+    }
 
     let data: GeminiResponse;
 
     try {
-      data = JSON.parse(dataText) as GeminiResponse;
+      data = JSON.parse(payload) as GeminiResponse;
     } catch {
       return;
     }
@@ -141,7 +152,9 @@ async function requestModel(
       throw new Error(data.error.message);
     }
 
-    const chunk = (data.candidates?.[0]?.content?.parts || [])
+    const chunk = (
+      data.candidates?.[0]?.content?.parts || []
+    )
       .map(part => part.text || "")
       .join("");
 
@@ -157,7 +170,9 @@ async function requestModel(
 
       if (done) break;
 
-      buffer += decoder.decode(value, { stream: true });
+      buffer += decoder.decode(value, {
+        stream: true
+      });
 
       const events = buffer.split(/\r?\n\r?\n/);
       buffer = events.pop() || "";
@@ -193,11 +208,15 @@ export async function askGemini({
   onChunk
 }: GeminiArgs): Promise<string> {
   if (!apiKey.trim()) {
-    throw new Error("Add your Gemini API key in Settings first.");
+    throw new Error(
+      "Add your Gemini API key in Settings first."
+    );
   }
 
   const selectedModel = model
-    ? FREE_GEMINI_MODELS.find(item => item.id === model)
+    ? FREE_GEMINI_MODELS.find(
+        item => item.id === model
+      )
     : FREE_GEMINI_MODELS[0];
 
   if (!selectedModel) {
@@ -217,7 +236,7 @@ export async function askGemini({
     "You are MIRROR X, a thoughtful personal AI companion.",
     "Be helpful, warm, clear, honest and practical.",
     "Never claim to predict the user's actual future.",
-    "Never invent personal facts.",
+    "Do not invent personal facts.",
     lang === "ur"
       ? "Reply in natural Roman Urdu only."
       : lang === "mix"
@@ -251,16 +270,25 @@ export async function askGemini({
         contents,
         onChunk
       );
-    } catch {
+    } catch (error) {
       throw new Error(
-        "Network or streaming error. Check your internet and try again."
+        error instanceof Error
+          ? error.message
+          : "Network error. Check your internet connection."
       );
     }
 
-    if (result.status >= 200 && result.status < 300) {
-      if (result.answer) return result.answer;
+    if (
+      result.status >= 200 &&
+      result.status < 300
+    ) {
+      if (result.answer) {
+        return result.answer;
+      }
 
-      throw new Error("Gemini returned an empty response.");
+      throw new Error(
+        "Gemini returned an empty response."
+      );
     }
 
     if (result.status === 429) {
