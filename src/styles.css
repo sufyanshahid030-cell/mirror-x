@@ -1622,3 +1622,22 @@ button:disabled {
 .life-habit input{accent-color:#a47bd5;width:16px;height:16px}.life-textarea{resize:vertical;margin:0 0 14px;line-height:1.6}
 .life-label{display:block;font-size:10px;letter-spacing:1.2px;color:#c0a5ec;margin:8px 0}.life-card .secondary-btn{width:auto}
 @media(max-width:480px){.life-stats{gap:7px}.life-stat{padding:12px 9px}.life-stat b{font-size:22px}.life-stat span{font-size:8px}.life-card{padding:15px}.life-form-row{grid-template-columns:1fr 1fr}.life-form-row .primary-btn{grid-column:1/-1;width:100%}.life-habits{grid-template-columns:1fr}}
+
+
+/* Voice conversation */
+.voice-card{border-radius:22px;padding:22px;display:flex;flex-direction:column;align-items:stretch;gap:13px;margin-top:20px}
+.voice-orb{width:104px;height:104px;border-radius:50%;margin:5px auto 0;display:grid;place-items:center;color:#e9ddff;background:radial-gradient(circle at 35% 30%,#b68cf0,#5b3b82 55%,#21152f);box-shadow:0 0 0 10px #9c76d51b,0 0 38px #9c76d544}
+.voice-orb.is-listening{box-shadow:0 0 0 12px #9c76d533,0 0 48px #b28bff99}
+.voice-orb.is-thinking{opacity:.72}
+.voice-orb.is-speaking{box-shadow:0 0 0 12px #9c76d533,0 0 48px #8ed6bd77}
+.voice-status{text-align:center;font-size:10px;letter-spacing:1.5px;color:#c8b1e8;font-weight:700}
+.voice-controls{display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
+.voice-controls .primary-btn,.voice-controls .secondary-btn{width:auto;margin:0}
+.voice-card>label{font-size:10px;letter-spacing:1.2px;color:#c0a5ec;font-weight:700;margin-top:8px}
+.voice-card>textarea{width:100%;background:#09081288;border:1px solid var(--line);border-radius:12px;padding:13px;color:#f7f2ff;outline:0;resize:vertical;font:inherit;font-size:12px}
+.voice-send{width:100%}
+.voice-reply{border:1px solid var(--line);border-radius:14px;padding:15px;background:#ffffff07}
+.voice-reply>span{font-size:9px;letter-spacing:1.3px;color:#c0a5ec;font-weight:700}
+.voice-reply p{font-size:13px;line-height:1.7;color:#e2d9ee;white-space:pre-wrap;overflow-wrap:anywhere}
+.voice-reply .secondary-btn{width:auto;margin:5px 0 0}
+@media(max-width:480px){.voice-card{padding:16px}.voice-orb{width:88px;height:88px}}
