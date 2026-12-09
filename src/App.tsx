@@ -217,6 +217,7 @@ export default function App() {
   const wakeWordActiveRef = useRef(false);
   const voiceAbortRef = useRef<AbortController | null>(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
+  const attachmentPreviewUrlsRef = useRef<Set<string>>(new Set());
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [pendingFiles, setPendingFiles] = useState<ChatAttachment[]>([]);
@@ -343,12 +344,14 @@ export default function App() {
         continue;
       }
       totalBytes += file.size;
+      const previewUrl = URL.createObjectURL(file);
+      attachmentPreviewUrlsRef.current.add(previewUrl);
       accepted.push({
         id: makeId(),
         name: file.name,
         mimeType: file.type,
         size: file.size,
-        previewUrl: URL.createObjectURL(file),
+        previewUrl,
         file
       });
     }
@@ -362,7 +365,10 @@ export default function App() {
   function removePendingFile(id: string) {
     setPendingFiles(prev => {
       const item = prev.find(file => file.id === id);
-      if (item) URL.revokeObjectURL(item.previewUrl);
+      if (item) {
+        URL.revokeObjectURL(item.previewUrl);
+        attachmentPreviewUrlsRef.current.delete(item.previewUrl);
+      }
       return prev.filter(file => file.id !== id);
     });
   }
@@ -864,6 +870,8 @@ export default function App() {
     }
     voiceAbortRef.current?.abort();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    attachmentPreviewUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
+    attachmentPreviewUrlsRef.current.clear();
   }, []);
 
   function speakVoiceReply(text: string, queue = false) {
@@ -1106,6 +1114,7 @@ export default function App() {
     messages.forEach(message => {
       message.attachments?.forEach(file => URL.revokeObjectURL(file.previewUrl));
     });
+    attachmentPreviewUrlsRef.current.clear();
 
     try {
       localStorage.removeItem(STORE);
