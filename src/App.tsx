@@ -147,6 +147,14 @@ function readStore(): any {
   }
 }
 
+function readSessionKey(): string {
+  try {
+    return sessionStorage.getItem("mirror-x-gemini-key") || "";
+  } catch {
+    return "";
+  }
+}
+
 function makeId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -207,12 +215,8 @@ export default function App() {
   const [pendingFiles, setPendingFiles] = useState<ChatAttachment[]>([]);
   const [toast, setToast] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [apiKey, setApiKey] = useState(
-    () => sessionStorage.getItem("mirror-x-gemini-key") || ""
-  );
-  const [keyDraft, setKeyDraft] = useState(
-    () => sessionStorage.getItem("mirror-x-gemini-key") || ""
-  );
+  const [apiKey, setApiKey] = useState(readSessionKey);
+  const [keyDraft, setKeyDraft] = useState(readSessionKey);
   const [showKey, setShowKey] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState("");
@@ -238,8 +242,12 @@ export default function App() {
       lifeHabits
     };
 
-    localStorage.setItem(STORE, JSON.stringify(next));
-    setStored(next);
+    try {
+      localStorage.setItem(STORE, JSON.stringify(next));
+      setStored(next);
+    } catch {
+      setToast("Local storage is full or blocked. Export a backup and free some browser storage.");
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang, name, goal, archetype, twins, activeTwin, milestones, memories, lifeTasks, lifeGoal, lifeNote, lifeHabits]);
 
@@ -505,14 +513,22 @@ export default function App() {
       return;
     }
 
-    sessionStorage.setItem("mirror-x-gemini-key", value);
-    setApiKey(value);
-    setAiError("");
-    setToast("Gemini key saved in this browser tab.");
+    try {
+      sessionStorage.setItem("mirror-x-gemini-key", value);
+      setApiKey(value);
+      setAiError("");
+      setToast("Gemini key saved in this browser tab.");
+    } catch {
+      setAiError("This browser blocked session storage. Allow site storage or use the key for this session without saving.");
+    }
   }
 
   function clearApiKey() {
-    sessionStorage.removeItem("mirror-x-gemini-key");
+    try {
+      sessionStorage.removeItem("mirror-x-gemini-key");
+    } catch {
+      // Clear the in-memory key even if browser storage is unavailable.
+    }
     setApiKey("");
     setKeyDraft("");
     setShowKey(false);
@@ -748,15 +764,35 @@ export default function App() {
       setName(typeof data.name === "string" ? data.name.slice(0, 100) : "");
       setGoal(typeof data.goal === "string" ? data.goal.slice(0, 2000) : "");
       setArchetype(typeof data.archetype === "string" ? data.archetype : "The Builder");
-      setTwins(Array.isArray(data.twins) ? data.twins.slice(0, 100) : []);
-      setActiveTwin(typeof data.activeTwin === "string" ? data.activeTwin : "");
-      setMilestones(Array.isArray(data.milestones) ? data.milestones.filter((x: unknown) => typeof x === "string").slice(0, 200) : []);
+      const restoredTwins = Array.isArray(data.twins)
+        ? data.twins.filter((x: any) => x && typeof x.id === "string" && typeof x.name === "string" && typeof x.archetype === "string" && typeof x.note === "string").slice(0, 100)
+        : [];
+      const restoredActiveTwin = typeof data.activeTwin === "string" && restoredTwins.some((x: Twin) => x.id === data.activeTwin)
+        ? data.activeTwin
+        : (restoredTwins[0]?.id || "");
+      const restoredMemories = Array.isArray(data.memories)
+        ? data.memories.filter((x: any) => x && typeof x.id === "string" && typeof x.text === "string").slice(-100)
+            .map((x: any) => ({ id: x.id.slice(0, 100), text: x.text.slice(0, 500), createdAt: typeof x.createdAt === "string" ? x.createdAt : new Date().toISOString() }))
+        : [];
+      const restoredTasks = Array.isArray(data.lifeTasks)
+        ? data.lifeTasks.filter((x: any) => x && typeof x.id === "string" && typeof x.title === "string" && typeof x.done === "boolean" && ["Low", "Medium", "High"].includes(x.priority))
+            .slice(0, 200)
+            .map((x: any) => ({ id: x.id.slice(0, 100), title: x.title.slice(0, 120), dueDate: typeof x.dueDate === "string" ? x.dueDate.slice(0, 20) : "", priority: x.priority, done: x.done }))
+        : [];
+      const knownHabits = ["Drink enough water", "Read or learn for 15 minutes", "Move your body", "Plan tomorrow"];
+      const restoredHabits = data.lifeHabits && typeof data.lifeHabits === "object" && !Array.isArray(data.lifeHabits)
+        ? Object.fromEntries(knownHabits.map(habit => [habit, data.lifeHabits[habit] === true]))
+        : {};
+
+      setTwins(restoredTwins);
+      setActiveTwin(restoredActiveTwin);
+      setMilestones(Array.isArray(data.milestones) ? data.milestones.filter((x: unknown) => typeof x === "string").map((x: string) => x.slice(0, 300)).slice(0, 200) : []);
       setLang(["en", "ur", "mix"].includes(data.lang) ? data.lang : "en");
-      setMemories(Array.isArray(data.memories) ? data.memories.filter((x: any) => x && typeof x.id === "string" && typeof x.text === "string").slice(-100) : []);
-      setLifeTasks(Array.isArray(data.lifeTasks) ? data.lifeTasks.filter((x: any) => x && typeof x.id === "string" && typeof x.title === "string" && typeof x.done === "boolean" && ["Low", "Medium", "High"].includes(x.priority)).slice(0, 200) : []);
+      setMemories(restoredMemories);
+      setLifeTasks(restoredTasks);
       setLifeGoal(typeof data.lifeGoal === "string" ? data.lifeGoal.slice(0, 500) : "");
       setLifeNote(typeof data.lifeNote === "string" ? data.lifeNote.slice(0, 5000) : "");
-      setLifeHabits(data.lifeHabits && typeof data.lifeHabits === "object" && !Array.isArray(data.lifeHabits) ? data.lifeHabits : {});
+      setLifeHabits(restoredHabits);
       setMessages([]);
       setToast("Backup restored on this device.");
     } catch (error) {
