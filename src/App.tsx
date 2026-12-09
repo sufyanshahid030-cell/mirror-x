@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Activity, ArrowRight, Atom, Brain, Check, ChevronRight,
   CircleHelp, Clock3, Copy, GitBranch, Globe2, Home,
-  Languages, LockKeyhole, Menu, Plus, Settings2, Share2,
+  Languages, Code2, LockKeyhole, Menu, Plus, Settings2, Share2,
   Sparkles, Target, Trash2, UserRound, WandSparkles, X,
   Paperclip, Camera, Mic, FileText, Image as ImageIcon
 } from "lucide-react";
@@ -33,7 +33,7 @@ type Message = {
 
 type Language = "en" | "ur" | "mix";
 type MemoryItem = { id: string; text: string; createdAt: string };
-type Tab = "home" | "twin" | "scenarios" | "timeline" | "memory" | "translate" | "settings";
+type Tab = "home" | "twin" | "scenarios" | "timeline" | "memory" | "translate" | "coding" | "settings";
 
 const STORE = "mirror-x-v1";
 
@@ -178,6 +178,12 @@ export default function App() {
   const [sourceLanguage, setSourceLanguage] = useState("Auto-detect");
   const [targetLanguage, setTargetLanguage] = useState("Roman Urdu");
   const [translationBusy, setTranslationBusy] = useState(false);
+  const [codingMode, setCodingMode] = useState("Generate code");
+  const [codingLanguage, setCodingLanguage] = useState("JavaScript");
+  const [codingRequest, setCodingRequest] = useState("");
+  const [codingInput, setCodingInput] = useState("");
+  const [codingResult, setCodingResult] = useState("");
+  const [codingBusy, setCodingBusy] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [pendingFiles, setPendingFiles] = useState<ChatAttachment[]>([]);
@@ -228,6 +234,7 @@ export default function App() {
     { id: "timeline" as Tab, label: t.timeline, icon: Clock3 },
     { id: "memory" as Tab, label: lang === "en" ? "Memory" : "Yaadein", icon: Brain },
     { id: "translate" as Tab, label: lang === "en" ? "Translate" : "Tarjuma", icon: Languages },
+    { id: "coding" as Tab, label: lang === "en" ? "AI Coding" : "Code Assistant", icon: Code2 },
     { id: "settings" as Tab, label: t.settings, icon: Settings2 }
   ], [t]);
 
@@ -484,6 +491,48 @@ export default function App() {
       setAiError(error instanceof Error ? error.message : "Translation failed.");
     } finally {
       setTranslationBusy(false);
+    }
+  }
+
+  async function runCodingAssistant() {
+    const request = codingRequest.trim();
+    if (!request || codingBusy || aiBusy || translationBusy) return;
+    if (!apiKey) {
+      setAiError("Add your Gemini API key in Settings first.");
+      setTab("settings");
+      return;
+    }
+    setAiError("");
+    setCodingResult("");
+    setCodingBusy(true);
+    const modeInstructions: Record<string, string> = {
+      "Generate code": "Create a working code solution for the user's request. Include concise usage notes and assumptions.",
+      "Explain code": "Explain the supplied code clearly, section by section, and describe what it does.",
+      "Debug code": "Find likely bugs, explain why they happen, and provide a corrected version of the code.",
+      "Review code": "Review for correctness, readability, performance and security. Prioritize actionable findings and show improved code where useful."
+    };
+    const prompt = [
+      "You are MIRROR X AI Coding Assistant.",
+      modeInstructions[codingMode] || modeInstructions["Generate code"],
+      "Preferred programming language: " + codingLanguage + ".",
+      "Use clear headings and fenced code blocks. Do not claim code was executed or tested. If important details are missing, state reasonable assumptions.",
+      "USER REQUEST:",
+      request,
+      codingInput.trim() ? "CODE / CONTEXT:\\n" + codingInput.slice(0, 4000) : ""
+    ].filter(Boolean).join("\\n\\n");
+    try {
+      const result = await askGemini({
+        apiKey,
+        lang: "en",
+        prompt,
+        memoryContext,
+        maxOutputTokens: 2048
+      });
+      setCodingResult(result);
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : "Coding assistant failed.");
+    } finally {
+      setCodingBusy(false);
     }
   }
 
@@ -1104,6 +1153,41 @@ export default function App() {
               )}
               {aiError && <p className="ai-error">{aiError}</p>}
               <p className="footnote">Gemini free-tier limits apply. If the free quota is reached, translation pauses until the quota resets. No paid fallback.</p>
+            </section>
+          )}
+
+          {tab === "coding" && (
+            <section className="page-enter narrow-page">
+              <div className="eyebrow"><Code2 size={14} /> CODE WORKSPACE</div>
+              <h1>AI<br /><em>coding lab.</em></h1>
+              <p className="lead">Generate, understand, debug and review code with Gemini.</p>
+              <div className="glass scenario-box coding-box">
+                <label htmlFor="coding-mode">TASK</label>
+                <select id="coding-mode" className="translator-select" value={codingMode} onChange={e => setCodingMode(e.target.value)}>
+                  {["Generate code","Explain code","Debug code","Review code"].map(item => <option key={item}>{item}</option>)}
+                </select>
+                <label htmlFor="coding-language">PROGRAMMING LANGUAGE</label>
+                <select id="coding-language" className="translator-select" value={codingLanguage} onChange={e => setCodingLanguage(e.target.value)}>
+                  {["JavaScript","TypeScript","Python","Kotlin","Java","C","C++","HTML/CSS","React","SQL","Other / detect"].map(item => <option key={item}>{item}</option>)}
+                </select>
+                <label htmlFor="coding-request">WHAT DO YOU NEED?</label>
+                <textarea id="coding-request" rows={4} maxLength={2000} value={codingRequest} onChange={e => setCodingRequest(e.target.value)} placeholder="Describe the feature, error or code task…" />
+                <label htmlFor="coding-input">PASTE CODE / EXTRA CONTEXT (OPTIONAL)</label>
+                <textarea id="coding-input" rows={7} maxLength={4000} value={codingInput} onChange={e => setCodingInput(e.target.value)} placeholder="Paste your existing code here…" />
+                <small className="translator-count">{codingInput.length}/4000 code characters</small>
+                <button className="primary-btn" onClick={runCodingAssistant} disabled={!codingRequest.trim() || codingBusy || aiBusy || translationBusy}>
+                  <Code2 size={17} /> {codingBusy ? "Working…" : "Run coding assistant"}
+                </button>
+              </div>
+              {codingResult && (
+                <div className="glass result-card page-enter coding-result">
+                  <div className="result-title"><Sparkles size={18} /><b>CODING RESULT</b></div>
+                  <pre>{codingResult}</pre>
+                  <button className="secondary-btn" onClick={async () => { try { await navigator.clipboard.writeText(codingResult); setToast("Code response copied."); } catch { setToast("Copy is not available in this browser."); } }}><Copy size={15} /> Copy result</button>
+                </div>
+              )}
+              {aiError && <p className="ai-error">{aiError}</p>}
+              <p className="footnote">Gemini free-tier limits apply. Code is generated as text only; MIRROR X does not execute or sandbox it. Review code before using it. No paid fallback.</p>
             </section>
           )}
 
